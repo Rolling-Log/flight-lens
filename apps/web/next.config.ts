@@ -20,7 +20,10 @@ const nextConfig: NextConfig = {
   },
   async rewrites() {
     if (process.env.NETLIFY || process.env.NEXT_PUBLIC_API_BASE_URL !== "/api/backend") return [];
-    return [{ source: "/api/backend/:path*", destination: "https://flight-lens-api.onrender.com/:path*" }];
+    return [
+      { source: "/api/backend/:path*", destination: "https://flight-lens-api.onrender.com/:path*" },
+      { source: "/api/auth/:path*", destination: "https://flight-lens-api.onrender.com/api/auth/:path*" },
+    ];
   },
   async headers() {
     return [

@@ -32,7 +32,7 @@ export function FlightResults({
           {result && (
             <>
               {fares && <GlassTabs<"direct" | "all"> aria-label="结果视图" value={directTab} onValueChange={setDirectTab}
-                options={[{value:"direct",label:"直飞比价"},{value:"all",label:"航班方案"}]} />}
+                options={[{value:"direct",label:"直飞比价"},{value:"all",label:lowest ? "航班方案 · " + money(lowest) : "航班方案"}]} />}
               {!direct && <div className={`demo-badge ${sourceStatus?.productionStyle ? "production-badge" : ""}`}>
                 {sourceStatus?.label}
               </div>}
