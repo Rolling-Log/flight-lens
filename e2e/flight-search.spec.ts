@@ -1,6 +1,9 @@
 import { expect, test, type Page } from "@playwright/test";
 import AxeBuilder from "@axe-core/playwright";
 
+// On CPU runners exercise the CSS fallback here. Material and aircraft specs run with WebGL.
+if (process.env.CI) test.use({ launchOptions: { args: ["--disable-webgl"] } });
+
 async function clickNavigation(page: Page, name: string) {
   const button = page.getByRole("button", { name, exact: true });
   if (!await button.isVisible()) await page.getByRole("button", { name: "打开导航" }).click();

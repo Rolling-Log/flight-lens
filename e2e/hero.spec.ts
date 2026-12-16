@@ -1,6 +1,10 @@
 import { expect, test } from "@playwright/test";
 
+// Frame-by-frame tracing stalls software WebGL on the CI runner.
+if (process.env.CI) test.use({ trace: "off", screenshot: "only-on-failure" });
+
 test.beforeEach(({}, testInfo) => {
+  if (process.env.CI) test.setTimeout(120000);
   test.skip(testInfo.project.name !== "desktop-chromium", "Aircraft presentation is desktop only");
 });
 
@@ -28,7 +32,7 @@ test("unavailable aircraft model keeps the local cover and search usable", async
 });
 
 test("slow aircraft loading gives feedback without blocking search and ends after rendering", async ({ page }, testInfo) => {
-  test.setTimeout(60000);
+  test.setTimeout(process.env.CI ? 120000 : 60000);
   let releaseModel!: () => void;
   const gate = new Promise<void>(resolve => { releaseModel = resolve; });
   await page.route("**/hero/boeing-707.glb", async route => { await gate; await route.continue(); });
@@ -51,7 +55,7 @@ test("slow aircraft loading gives feedback without blocking search and ends afte
 });
 
 test("WebGL drag returns to flight and preserves user pause", async ({ page }, testInfo) => {
-  test.setTimeout(60000);
+  test.setTimeout(process.env.CI ? 120000 : 60000);
   await page.setViewportSize({ width: 1463, height: 661 });
   await page.goto("/");
   const aircraft = page.locator(".hero-aircraft-3d");
@@ -128,7 +132,7 @@ test("WebGL drag returns to flight and preserves user pause", async ({ page }, t
 });
 
 test("daylight keeps the aircraft in its designated right column through the close and distant views", async ({ page }, testInfo) => {
-  test.setTimeout(60000);
+  test.setTimeout(process.env.CI ? 120000 : 60000);
   const errors: string[] = [];
   page.on("pageerror", error => errors.push(error.message));
   page.on("console", message => { if (/THREE.*(Error|INVALID)|VALIDATE_STATUS|shader error/i.test(message.text())) errors.push(message.text()); });
@@ -140,7 +144,7 @@ test("daylight keeps the aircraft in its designated right column through the clo
   expect(initialBounds.y + initialBounds.height).toBeLessThan(650);
   expect(initialBounds.width).toBeGreaterThan(900);
   for (const phase of [0, 6, 12, 18]) {
-    if (phase) await page.waitForFunction(t => Number(document.querySelector<HTMLElement>(".hero-aircraft-3d")!.dataset.flightTime) >= t, phase, { timeout: 20000 });
+    if (phase) await page.waitForFunction(t => Number(document.querySelector<HTMLElement>(".hero-aircraft-3d")!.dataset.flightTime) >= t, phase, { timeout: process.env.CI ? 60000 : 20000 });
     const center = await page.evaluate(() => new Promise<number>(resolve => requestAnimationFrame(() => {
       const canvas = document.querySelector<HTMLCanvasElement>(".hero-aircraft-3d canvas")!;
       const gl = canvas.getContext("webgl2")!;
