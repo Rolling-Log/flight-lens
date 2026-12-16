@@ -12,8 +12,8 @@ export function createAircraftLighting(scene: Scene, renderer: WebGLRenderer) {
   sun.shadow.bias = -.0006;
   sun.shadow.normalBias = .055;
   scene.add(sun, sun.target);
-  scene.environmentIntensity = .7;
-  scene.environmentRotation.y = -1.74;
+  scene.environmentIntensity = .98;
+  scene.environmentRotation.y = 1.42;
   let disposed = false;
   let environment: ReturnType<PMREMGenerator["fromEquirectangular"]> | undefined;
 
@@ -32,6 +32,15 @@ export function createAircraftLighting(scene: Scene, renderer: WebGLRenderer) {
       for (let x = 0; x < width; x++) {
         const i = (y * width + x) * 4;
         const luminance = .2126 * data[i] + .7152 * data[i + 1] + .0722 * data[i + 2];
+        // Low-altitude ground is below the deck. Blend in the high cloud bank reflected by the belly.
+        if (elevation < 0) {
+          const cloud = ((height - 1 - y) * width + x) * 4;
+          const mix = Math.min(1, -elevation * 4) * .68;
+          for (let channel = 0; channel < 3; channel++) {
+            const white = Math.min(1.4, data[cloud + channel]) * .86 + .083;
+            data[i + channel] += (white - data[i + channel]) * mix;
+          }
+        }
         if (luminance <= 40) continue;
         const solarFraction = 1 - 40 / luminance;
         const azimuth = ((x + .5) / width - .5) * 2 * Math.PI;
@@ -48,7 +57,8 @@ export function createAircraftLighting(scene: Scene, renderer: WebGLRenderer) {
     const peak = Math.max(flux.r, flux.g, flux.b);
     if (peak > 0) {
       sun.color.copy(flux).multiplyScalar(1 / peak);
-      sun.intensity = peak * scene.environmentIntensity;
+      sun.color.multiply(new Color("#fff2d7"));
+      sun.intensity = peak * .89;
       direction.copy(solarDirection).normalize().applyEuler(scene.environmentRotation).multiplyScalar(57);
     }
     texture.needsUpdate = true;

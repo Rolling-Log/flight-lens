@@ -20,3 +20,8 @@ test("honors an explicit API base without creating a double slash", () => {
     "https://api.example.test",
   );
 });
+
+test("the deployed site and its previews share the same-origin backend proxy", () => {
+  assert.equal(resolveApiBase(undefined,"flightlens.cn"),"/api/backend");
+  assert.equal(resolveApiBase("https://flight-lens-api.onrender.com","deploy-preview-7--flight-lens-staging.netlify.app"),"/api/backend");
+});

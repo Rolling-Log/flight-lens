@@ -1,5 +1,6 @@
 "use client";
 
+import { PanelInput } from "./glass-control";
 import { useId, useMemo, useRef, useState } from "react";
 import { locationLabel, resolveLocation, searchLocations, type LocationOption } from "@flight-lens/contracts";
 
@@ -33,11 +34,11 @@ export function LocationCombobox({ label, value, onChange, onValidityChange }: P
     <div className="location-field">
       <label htmlFor={id}>{label}</label>
       <div className="location-combobox">
-        <input ref={inputRef} id={id} role="combobox" aria-autocomplete="list" aria-expanded={open}
+        <PanelInput ref={inputRef} id={id} role="combobox" aria-autocomplete="list" aria-expanded={open}
           aria-controls={`${id}-listbox`} aria-activedescendant={open && options[activeIndex] ? `${id}-option-${activeIndex}` : undefined}
           aria-invalid={!valid} autoComplete="off" value={query} placeholder="城市、机场、拼音或 IATA"
           onFocus={() => setOpen(true)}
-          onChange={(event) => { setQuery(event.target.value); setActiveIndex(0); setOpen(true); setValid(false); onValidityChange(false); }}
+          onValueChange={(value) => { setQuery(value); setActiveIndex(0); setOpen(true); setValid(false); onValidityChange(false); }}
           onKeyDown={(event) => {
             if (event.key === "ArrowDown") { event.preventDefault(); setOpen(true); setActiveIndex((index) => Math.min(Math.max(0, options.length - 1), index + 1)); }
             else if (event.key === "ArrowUp") { event.preventDefault(); setActiveIndex((index) => Math.max(0, index - 1)); }
@@ -45,7 +46,7 @@ export function LocationCombobox({ label, value, onChange, onValidityChange }: P
             else if (event.key === "Escape" && open) { event.preventDefault(); event.stopPropagation(); setOpen(false); }
           }}
           onBlur={() => setOpen(false)} />
-        <ul id={`${id}-listbox`} role="listbox" className="location-options" hidden={!open} inert={!open}>
+        <ul id={`${id}-listbox`} role="listbox" className="field-popup location-options" hidden={!open} inert={!open}>
           {options.length === 0 ? <li className="location-empty">未找到匹配地点</li> : options.map((option, index) => (
             <li id={`${id}-option-${index}`} key={`${option.kind}-${option.code}`} role="option" aria-selected={index === activeIndex}
               className={index === activeIndex ? "active" : ""} onPointerDown={(event) => event.preventDefault()} onClick={() => choose(option)}>

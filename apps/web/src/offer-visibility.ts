@@ -9,6 +9,8 @@ const disclosedEvidenceGaps = new Set([
 export function isOfferVisible(offer: Pick<Offer,
   "comparable" | "purchaseMode" | "priceVerificationStatus" | "incomparabilityReasons"
 >): boolean {
+  if (offer.priceVerificationStatus === "provider_response_verified" &&
+      offer.incomparabilityReasons.length === 1 && offer.incomparabilityReasons[0] === "CHECKOUT_PENDING") return true;
   const displayable = offer.comparable || offer.purchaseMode === "split_ticket" ||
     offer.priceVerificationStatus === "listed_only";
   // A disclosed list price may lack tax evidence, but still must respect the

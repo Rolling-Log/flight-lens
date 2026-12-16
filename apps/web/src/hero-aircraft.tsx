@@ -29,10 +29,10 @@ function disposeModel(model: Group) {
 
 function createAircraft(host: HTMLDivElement, onReady: () => void, onError: () => void): Controller {
   const renderer = new WebGLRenderer({ alpha: true, antialias: true, powerPreference: "high-performance" });
-  renderer.setPixelRatio(Math.min(devicePixelRatio, 1.5));
+  renderer.setPixelRatio(Math.min(devicePixelRatio, 1.8));
   renderer.setClearColor(0, 0);
   renderer.toneMapping = NeutralToneMapping;
-  renderer.toneMappingExposure = 1.05;
+  renderer.toneMappingExposure = 1.01;
   renderer.shadowMap.enabled = true;
   renderer.shadowMap.type = PCFShadowMap;
   const canvas = renderer.domElement;
@@ -96,7 +96,7 @@ function createAircraft(host: HTMLDivElement, onReady: () => void, onError: () =
     const halfHeight = distance * Math.tan(camera.fov * Math.PI / 360);
     base.setFromEuler(euler.set(pose.bank, pose.yaw, pose.pitch, "YXZ"));
     aircraft.quaternion.copy(offset).multiply(base);
-    aircraft.position.set(pose.sway - halfHeight * camera.aspect * .02, -halfHeight * .16 + pose.lift, cameraDistance - distance);
+    aircraft.position.set(pose.sway + halfHeight * camera.aspect * .34, -halfHeight * .125 + pose.lift, cameraDistance - distance);
     lighting.update(aircraft.position);
     scene.updateMatrixWorld();
     renderer.render(scene, camera);
@@ -135,7 +135,7 @@ function createAircraft(host: HTMLDivElement, onReady: () => void, onError: () =
     width = host.clientWidth;
     height = host.clientHeight;
     camera.aspect = width / height;
-    cameraDistance = Math.max(79, 44 / (2 * Math.tan(camera.fov * Math.PI / 360) * camera.aspect * 1.18));
+    cameraDistance = Math.max(87, 44 / (2 * Math.tan(camera.fov * Math.PI / 360) * camera.aspect * .86));
     camera.position.set(0, 0, cameraDistance);
     camera.updateProjectionMatrix();
     renderer.setSize(width, height);

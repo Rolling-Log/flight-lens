@@ -1,7 +1,9 @@
 "use client";
 
-import { GlassButton, GlassSelection } from "./glass-control";
-import { navigateTabs } from "./tab-navigation";
+import { PanelButton, PanelInput } from "./glass-control";
+import { Field, FieldLabel } from "@ui-sdk/react/field";
+import { PanelSelect } from "./panel-select";
+import { GlassButton, GlassTabs } from "@/components/liquid-glass";
 
 import type {
   MarketPriceInsight,
@@ -11,10 +13,10 @@ import type {
   SearchIntent,
 } from "@flight-lens/contracts";
 import { useEffect, useMemo, useRef, useState } from "react";
-import { ChartNoAxesCombined, X } from "lucide-react";
+import { ChartNoAxesCombined } from "lucide-react";
 import { CartesianGrid, Line, LineChart, ReferenceArea, ReferenceLine, ResponsiveContainer, Tooltip, XAxis, YAxis } from "recharts";
 import { accountFetch } from "./account-api";
-import { GlassDialog } from "./glass-dialog";
+import { WorkspaceDialog, GlassDialogTitle, CloseButton } from "./glass-dialog";
 
 type PriceToolsProps = {
   apiBase: string;
@@ -272,31 +274,28 @@ export function PriceTools({ apiBase, intent, marketPriceInsights, priceJudgment
   return (
     <>
       <section className="price-tools-compact" aria-label="现在买贵不贵">
-        <button
+        <GlassButton
           ref={triggerRef}
-          className="result-status-button"
+          material="tinted" className="bg-[#e3eef6] text-slate-800 result-status-button glass-tool"
           onClick={() => showDrawer("history")}
           aria-label={`价格判断：${level?.compact ?? "暂无法判断"}，查看详情`}
         >
           <ChartNoAxesCombined size={17} />
           <span><small>价格判断</small><strong style={{ color: level?.color }}>{level?.compact ?? "暂无"}</strong></span>
-        </button>
+        </GlassButton>
       </section>
 
-      <GlassDialog open={open} onClose={() => setOpen(false)} triggerRef={triggerRef} variant="drawer"
-        className="price-drawer" labelledBy="price-drawer-title">
+      <WorkspaceDialog open={open} onClose={() => setOpen(false)} triggerRef={triggerRef}
+        className="price-drawer">
             <header>
-              <div><span>价格工具</span><h2 id="price-drawer-title">价格历史与提醒</h2></div>
-              <GlassButton className="price-drawer-close" onClick={() => setOpen(false)} aria-label="关闭价格工具"><X size={19} /></GlassButton>
+              <div><span>价格工具</span><GlassDialogTitle id="price-drawer-title">价格历史与提醒</GlassDialogTitle></div>
+              <CloseButton label="关闭价格工具" />
             </header>
-            <div className="price-drawer-tabs" data-view={view} role="tablist" aria-label="价格工具视图" onKeyDown={navigateTabs}>
-              <GlassSelection className="price-tab-selection" />
-              <button id="price-tab-history" role="tab" aria-selected={view === "history"} aria-controls="price-history-panel" tabIndex={view === "history" ? 0 : -1} className={view === "history" ? "selected" : ""} onClick={() => setView("history")}>历史与判断</button>
-              <button id="price-tab-alerts" role="tab" aria-selected={view === "alerts"} aria-controls="price-alerts-panel" tabIndex={view === "alerts" ? 0 : -1} className={view === "alerts" ? "selected" : ""} onClick={() => setView("alerts")}>价格提醒</button>
-            </div>
+            <GlassTabs aria-label="价格工具视图" value={view} onValueChange={setView}
+              options={[{value:"history",label:"历史与判断"},{value:"alerts",label:"价格提醒"}]} />
 
             {view === "history" ? (
-              <div className="price-history-detail" id="price-history-panel" role="tabpanel" aria-labelledby="price-tab-history">
+              <div className="price-history-detail" id="price-history-panel" role="region" aria-label="历史与判断">
                 <section className="judgment-detail">
                   <div><span>当前判断</span><strong style={{ color: level?.color }}>{level?.label ?? "暂无法判断"}</strong><small>{priceJudgment.explanation}</small></div>
                   <PriceLevelAxis judgment={priceJudgment} detailed />
@@ -306,9 +305,8 @@ export function PriceTools({ apiBase, intent, marketPriceInsights, priceJudgment
                     </div>
                   )}
                 </section>
-                <div className="history-range" aria-label="价格历史时间范围">
-                  {[30, 90, 180].map((days) => <GlassButton key={days} className={historyDays === days ? "selected" : ""} aria-pressed={historyDays === days} onClick={() => setHistoryDays(days)}>{days} 天</GlassButton>)}
-                </div>
+                <GlassTabs aria-label="价格历史时间范围" value={String(historyDays)} onValueChange={days => setHistoryDays(Number(days))}
+                  options={[30,90,180].map(days => ({value:String(days),label:days+" 天"}))} />
                 <section className="history-source-block">
                   <div className="history-source-head"><div><span>外部市场历史</span><h3>{insight?.sourceName ?? "暂无可靠历史数据"}</h3></div><small>过去 {historyDays} 天 · {externalObservedDays} 个观测日{insight && <><br />更新 {formatDateTime(insight.fetchedAt)}</>}</small></div>
                   {insight && externalObservedDays > 0 ? (
@@ -346,12 +344,13 @@ export function PriceTools({ apiBase, intent, marketPriceInsights, priceJudgment
                 <p className="history-method">缺失日期留空；同日同来源取最低观测值。外部市场历史、本站观测和当前 Offer 分布始终分开呈现。</p>
               </div>
             ) : (
-              <div className="alert-workspace" id="price-alerts-panel" role="tabpanel" aria-labelledby="price-tab-alerts">
+              <div className="alert-workspace" id="price-alerts-panel" role="region" aria-label="价格提醒">
                 <div className="alert-form">
-                  <label>目标可核验全价（人民币）<input type="number" min="1" value={targetCny} onChange={(event) => setTargetCny(Number(event.target.value))} /></label>
-                  <label>检查频率<select value={intervalMinutes} onChange={(event) => setIntervalMinutes(Number(event.target.value))}><option value="60">每小时</option><option value="360">每 6 小时</option><option value="720">每 12 小时</option><option value="1440">每天</option></select></label>
-                  <label>ntfy Topic<input value={topic} onChange={(event) => setTopic(event.target.value)} placeholder="flight-lens-personal" /></label>
-                  <GlassButton onClick={() => runAlertAction("create", createAlert)} aria-busy={pendingAction === "create"} disabled={pendingAction !== null || !topic.trim() || targetCny <= 0 || alertsState !== "ready" || monitorAvailable !== true}>{pendingAction === "create" ? "正在创建…" : "创建提醒"}</GlassButton>
+                  <label>目标可核验全价（人民币）<PanelInput type="number" min="1" value={String(targetCny)} onValueChange={(value) => setTargetCny(Number(value))} /></label>
+                  <PanelSelect label="检查频率" value={String(intervalMinutes)} onValueChange={value => setIntervalMinutes(Number(value))}
+                      options={[{ value: "60", label: "每小时" }, { value: "360", label: "每 6 小时" }, { value: "720", label: "每 12 小时" }, { value: "1440", label: "每天" }]} />
+                  <Field name="topic" className="grid gap-2"><FieldLabel>ntfy Topic</FieldLabel><PanelInput value={topic} onValueChange={setTopic} placeholder="flight-lens-personal" clearLabel="清空主题" /></Field>
+                  <GlassButton size="lg" material="tinted" className="bg-[#103951] text-white" onClick={() => runAlertAction("create", createAlert)} aria-busy={pendingAction === "create"} disabled={pendingAction !== null || !topic.trim() || targetCny <= 0 || alertsState !== "ready" || monitorAvailable !== true}>{pendingAction === "create" ? "正在创建…" : "创建提醒"}</GlassButton>
                   {message && <span role="status">{message}</span>}
                 </div>
                 <p className={`alert-delivery-note ${monitorAvailable === false ? "unavailable" : ""}`}>
@@ -367,12 +366,12 @@ export function PriceTools({ apiBase, intent, marketPriceInsights, priceJudgment
                   {alertsState === "ready" && alerts.length === 0 && <p>当前查询没有已配置的提醒。</p>}
                   {alerts.map((alert) => <article key={alert.id}>
                     <div><b>低于 {money(alert.targetAmountCnyMinor)}</b><small>渠道：ntfy / {alert.ntfyTopic}</small><small>状态：{alert.status === "active" ? "运行中" : "已暂停"} · 最近检查：{formatDateTime(alert.lastCheckedAt)}</small><small>下次计划：{formatDateTime(alert.nextCheckAt)}</small>{alert.lastErrorCode && <strong>上次失败：{alert.lastErrorCode}，可立即重试</strong>}</div>
-                    <div className="alert-actions" aria-busy={pendingAction === alert.id}><GlassButton onClick={() => runAlertAction(alert.id, () => testAlert(alert))} disabled={pendingAction !== null || alert.status !== "active"}>立即核验</GlassButton><GlassButton disabled={pendingAction !== null} onClick={() => runAlertAction(alert.id, () => changeAlert(alert, alert.status === "active" ? "paused" : "active"))}>{alert.status === "active" ? "暂停" : "恢复"}</GlassButton><GlassButton disabled={pendingAction !== null} onClick={() => runAlertAction(alert.id, () => changeAlert(alert, "deleted"))}>删除</GlassButton></div>
+                    <div className="alert-actions" aria-busy={pendingAction === alert.id}><PanelButton onClick={() => runAlertAction(alert.id, () => testAlert(alert))} disabled={pendingAction !== null || alert.status !== "active"}>立即核验</PanelButton><PanelButton disabled={pendingAction !== null} onClick={() => runAlertAction(alert.id, () => changeAlert(alert, alert.status === "active" ? "paused" : "active"))}>{alert.status === "active" ? "暂停" : "恢复"}</PanelButton><PanelButton disabled={pendingAction !== null} onClick={() => runAlertAction(alert.id, () => changeAlert(alert, "deleted"))}>删除</PanelButton></div>
                   </article>)}
                 </div>
               </div>
             )}
-      </GlassDialog>
+      </WorkspaceDialog>
     </>
   );
 }

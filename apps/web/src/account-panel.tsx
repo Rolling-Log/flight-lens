@@ -1,16 +1,19 @@
 "use client";
 
-import { GlassButton, GlassSelection } from "./glass-control";
-import { navigateTabs } from "./tab-navigation";
+import { PanelButton, PanelInput } from "./glass-control";
+import { DialogClose } from "@ui-sdk/react/dialog";
+import { Checkbox } from "@/components/liquid-glass/controls/Checkbox";
+import { Field, FieldLabel } from "@ui-sdk/react/field";
+import { GlassButton, GlassTabs } from "@/components/liquid-glass";
 
 import { useEffect, useRef, useState } from "react";
-import { Camera, Plane, X } from "lucide-react";
-import { GlassDialog } from "./glass-dialog";
+import { GlassSlideToConfirm } from "@/components/liquid-glass/glass-slide-to-confirm";
+import { Plane, UserRound } from "lucide-react";
+import { WorkspaceDialog, GlassDialogTitle, CloseButton } from "./glass-dialog";
 import Image from "next/image";
 import { accountFetch } from "./account-api";
 import { authClient } from "./auth-client";
 import { consumeAuthUrl } from "./auth-url";
-import { LiquidGlassSurface } from "./liquid-glass-surface";
 
 type AuthView = "login" | "register" | "forgot" | "reset";
 type DeviceSession = { token: string; userAgent?: string | null; ipAddress?: string | null; createdAt: Date; expiresAt: Date };
@@ -331,12 +334,10 @@ export function AccountPanel() {
     try {
       const { error } = await authClient.deleteUser({ password, callbackURL: window.location.origin });
       setPassword("");
-      if (error) return setDeleteMessage(errorText(error));
+      if (error) throw new Error(errorText(error));
       await refetch();
       setConfirmDelete(false);
       setOpen(false);
-    } catch {
-      setDeleteMessage("删除未完成，请检查网络后重试。");
     } finally {
       setDeleting(false);
     }
@@ -357,21 +358,19 @@ export function AccountPanel() {
   return (
     <>
       <div className="account-entry">
-        <GlassButton ref={triggerRef} className="account-trigger" onClick={() => {
+        <GlassButton ref={triggerRef} tint={.36} icon={<UserRound />} iconPosition="start" className="account-trigger glass-tool" onClick={() => {
           setDisplayName(session?.user.name ?? "");
           void refreshAnonymousDataState();
           setOpen(true);
         }}>
-          {isPending ? "账号" : session ? session.user.name : "登录"}
+          <span>{isPending ? "账号" : session ? session.user.name : "登录"}</span>
         </GlassButton>
-        <GlassButton
-          className="avatar-trigger"
+        <GlassButton className="glass-tool w-10! p-0!"
           onClick={() => avatarInputRef.current?.click()}
           aria-label={avatarUrl ? "更换头像" : "上传头像"}
           title={avatarUrl ? "更换头像" : "上传头像"}
         >
-          {avatarUrl ? <Image src={avatarUrl} alt="个人头像" width={38} height={38} unoptimized /> : <Plane size={17} />}
-          <span className="avatar-edit-badge" aria-hidden="true"><Camera size={9} /></span>
+          {avatarUrl ? <Image src={avatarUrl} alt="个人头像" width={38} height={38} className="size-[38px] rounded-full object-cover" unoptimized /> : <Plane size={17} />}
         </GlassButton>
       </div>
       <input
@@ -385,74 +384,88 @@ export function AccountPanel() {
           event.currentTarget.value = "";
         }}
       />
-      <GlassDialog open={open} onClose={closePanel} triggerRef={triggerRef}
-        className={`modal account-modal ${session ? "account-modal-profile" : "account-modal-auth"}`} labelledBy="account-title">
-            <GlassButton className="modal-close" onClick={closePanel} aria-label="关闭"><X size={19} /></GlassButton>
+      <WorkspaceDialog open={open} onClose={closePanel} triggerRef={triggerRef}
+        className={`modal account-modal ${session ? "account-modal-profile" : "account-modal-auth"}`}>
+            <CloseButton label="关闭" className="modal-close" />
             <div className="account-modal-header">
               <div className="eyebrow"><span /> 账号与个人数据</div>
-              <h2 id="account-title">{session ? session.user.name : authTitles[view]}</h2>
+              <GlassDialogTitle id="account-title">{session ? session.user.name : authTitles[view]}</GlassDialogTitle>
               <div className="account-avatar-settings">
                 <span className="account-avatar-preview">{avatarUrl ? <Image src={avatarUrl} alt="个人头像预览" width={96} height={96} unoptimized /> : <Plane size={38} />}</span>
                 <div className="account-avatar-actions">
-                  <GlassButton onClick={() => avatarInputRef.current?.click()}>{avatarUrl ? "更换头像" : "上传头像"}</GlassButton>
-                  {avatarUrl && <GlassButton onClick={removeAvatar}>恢复默认</GlassButton>}
+                  <PanelButton onClick={() => avatarInputRef.current?.click()}>{avatarUrl ? "更换头像" : "上传头像"}</PanelButton>
+                  {avatarUrl && <PanelButton onClick={removeAvatar}>恢复默认</PanelButton>}
                 </div>
               </div>
             </div>
             {!session ? (
-              <>
-                <div className="account-tabs" data-view={view} role="tablist" aria-label="账号操作" onKeyDown={navigateTabs}>
-                  <GlassSelection className="account-tab-selection" />
-                  {(["login", "register", "forgot"] as const).map((item) => (
-                    <button key={item} id={`account-tab-${item}`} role="tab" aria-selected={view === item} aria-controls="account-form-panel" tabIndex={view === item ? 0 : -1} disabled={busy} className={view === item ? "selected" : ""} onClick={() => { setView(item); setMessage(""); }}>
-                      {item === "login" ? "登录" : item === "register" ? "注册" : "找回密码"}
-                    </button>
-                  ))}
-                </div>
-                <div className="account-form-stage" id="account-form-panel" role="tabpanel" aria-labelledby={view === "reset" ? "account-title" : `account-tab-${view}`}>
+              <fieldset disabled={busy}>
+                {view !== "reset" && <GlassTabs aria-label="账号操作" value={view}
+                  onValueChange={item => {setView(item); setMessage("");}} options={[
+                    {value:"login", label:"登录"},{value:"register",label:"注册"},{value:"forgot",label:"找回密码"}
+                  ]} />}
+                <div className="account-form-stage" id="account-form-panel">
                   <div key={view} className="account-form" data-view={view}>
-                    {view === "register" && <label>显示名称<input value={name} onChange={(event) => setName(event.target.value)} autoComplete="name" /></label>}
-                    {view !== "reset" && <label>邮箱<input type="email" value={email} onChange={(event) => setEmail(event.target.value)} autoComplete="email" /></label>}
-                    {["login", "register"].includes(view) && <label>密码<input type="password" value={password} onChange={(event) => setPassword(event.target.value)} autoComplete={view === "login" ? "current-password" : "new-password"} /></label>}
-                    {view === "reset" && <label>新密码<input type="password" value={newPassword} onChange={(event) => setNewPassword(event.target.value)} autoComplete="new-password" /></label>}
-                    <LiquidGlassSurface
-                      label="account-primary-action"
-                      className="account-primary-glass"
-                      panelClassName="account-primary-glass-panel"
-                      control
-                      changeKey={view}
-                    >
-                      <button className="account-primary-button" disabled={busy} aria-busy={busy} onClick={submitAuth}>{busy ? <><span className="spinner" aria-hidden="true" />正在处理…</> : view === "register" ? "创建账号" : view === "forgot" ? "发送重置邮件" : view === "reset" ? "重置密码" : "登录"}</button>
-                    </LiquidGlassSurface>
-                    {view === "register" && <GlassButton className="account-secondary-button" disabled={busy} onClick={resendVerificationEmail}>重新发送验证邮件</GlassButton>}
+                    {view === "register" && <Field name="name" className="grid gap-2"><FieldLabel>显示名称</FieldLabel><PanelInput size="md" value={name} onValueChange={setName} clearLabel="清除显示名称" autoComplete="name" /></Field>}
+                    {view !== "reset" && <Field name="email" className="grid gap-2"><FieldLabel>邮箱</FieldLabel><PanelInput size="md" type="email" value={email} onValueChange={setEmail} clearLabel="清除邮箱" autoComplete="email" /></Field>}
+                    {["login", "register"].includes(view) && <Field name="password" className="grid gap-2"><FieldLabel>密码</FieldLabel><PanelInput size="md" type="password" value={password} onValueChange={setPassword} clearLabel="清除密码" autoComplete={view === "login" ? "current-password" : "new-password"} /></Field>}
+                    {view === "reset" && <Field name="newPassword" className="grid gap-2"><FieldLabel>新密码</FieldLabel><PanelInput size="md" type="password" value={newPassword} onValueChange={setNewPassword} clearLabel="清除新密码" autoComplete="new-password" /></Field>}
+                    <div data-liquid-root="account-primary-action" className="account-primary-glass">
+                      <GlassButton material="tinted" className="w-full bg-[#0a3557] text-white" size="lg" disabled={busy} aria-busy={busy} onClick={submitAuth}>{busy ? <><span className="spinner" aria-hidden="true" />正在处理…</> : view === "register" ? "创建账号" : view === "forgot" ? "发送重置邮件" : view === "reset" ? "重置密码" : "登录"}</GlassButton>
+                    </div>
+                    {view === "register" && <PanelButton className="account-secondary-button" disabled={busy} onClick={resendVerificationEmail}>重新发送验证邮件</PanelButton>}
                   </div>
                 </div>
-              </>
+              </fieldset>
             ) : (
               <div className="account-sections" aria-busy={busy}>
-                <section><b>账号</b><p>{session.user.email} · {session.user.emailVerified ? "邮箱已验证" : "邮箱待验证"}</p><label>显示名称<input value={displayName} onChange={(event) => setDisplayName(event.target.value)} autoComplete="name" /></label><div className="account-actions"><GlassButton disabled={busy} onClick={() => runAccountAction(saveAccount)}>保存账号设置</GlassButton><GlassButton disabled={busy} onClick={() => runAccountAction(signOut)}>退出当前设备</GlassButton></div></section>
-                {hasPendingAnonymousData && <section><b>匿名数据</b><p>处理此浏览器此前保存的偏好和提醒。选择只会记录一次。</p><div className="account-actions"><GlassButton disabled={busy} onClick={() => runAccountAction(() => migrate("migrate"))}>迁移</GlassButton><GlassButton disabled={busy} onClick={() => runAccountAction(() => migrate("skip"))}>跳过</GlassButton><GlassButton disabled={busy} onClick={() => runAccountAction(() => migrate("delete"))}>删除匿名数据</GlassButton></div></section>}
-                <section><b>偏好</b><label>常用航司<input value={preferredAirlines} onChange={(event) => setPreferredAirlines(event.target.value)} placeholder="MU, CA" /></label><label>常用机场<input value={preferredAirports} onChange={(event) => setPreferredAirports(event.target.value)} placeholder="PVG, SHA" /></label><GlassButton disabled={busy} onClick={() => runAccountAction(savePreferences)}>保存偏好</GlassButton></section>
-                <section><b>通知</b><label><input type="checkbox" checked={emailEnabled} onChange={(event) => setEmailEnabled(event.target.checked)} /> 邮件通知</label><label><input type="checkbox" checked={pushEnabled} onChange={(event) => setPushEnabled(event.target.checked)} /> 推送通知</label><label>通知订阅标识<input value={topic} onChange={(event) => setTopic(event.target.value)} /></label><GlassButton disabled={busy} onClick={() => runAccountAction(saveNotifications)}>保存通知设置</GlassButton></section>
+                <section><b>账号</b><p>{session.user.email} · {session.user.emailVerified ? "邮箱已验证" : "邮箱待验证"}</p><Field name="displayName" className="grid gap-2"><FieldLabel>显示名称</FieldLabel><PanelInput size="md" value={displayName} onValueChange={setDisplayName} clearLabel="清除显示名称" autoComplete="name" /></Field><div className="account-actions"><PanelButton disabled={busy} onClick={() => runAccountAction(saveAccount)}>保存账号设置</PanelButton><PanelButton disabled={busy} onClick={() => runAccountAction(signOut)}>退出当前设备</PanelButton></div></section>
+                {hasPendingAnonymousData && <section><b>匿名数据</b><p>处理此浏览器此前保存的偏好和提醒。选择只会记录一次。</p><div className="account-actions"><PanelButton disabled={busy} onClick={() => runAccountAction(() => migrate("migrate"))}>迁移</PanelButton><PanelButton disabled={busy} onClick={() => runAccountAction(() => migrate("skip"))}>跳过</PanelButton><PanelButton disabled={busy} onClick={() => runAccountAction(() => migrate("delete"))}>删除匿名数据</PanelButton></div></section>}
+                <section><b>偏好</b>
+                  <Field name="preferredAirlines" className="grid gap-2">
+                    <FieldLabel>常用航司</FieldLabel>
+                    <PanelInput size="md" value={preferredAirlines} onValueChange={setPreferredAirlines} clearLabel="清空输入" placeholder="MU, CA" />
+                  </Field>
+
+                  <Field name="preferredAirports" className="grid gap-2">
+                    <FieldLabel>常用机场</FieldLabel>
+                    <PanelInput size="md" value={preferredAirports} onValueChange={setPreferredAirports} clearLabel="清空输入" placeholder="PVG, SHA" />
+                  </Field>
+                  <PanelButton disabled={busy} onClick={() => runAccountAction(savePreferences)}>保存偏好</PanelButton></section>
+                <section><b>通知</b><Checkbox checked={emailEnabled} onChange={setEmailEnabled} label="邮件通知" /><Checkbox checked={pushEnabled} onChange={setPushEnabled} label="推送通知" />
+                  <Field name="topic" className="grid gap-2">
+                    <FieldLabel>通知订阅标识</FieldLabel>
+                    <PanelInput size="md" value={topic} onValueChange={setTopic} clearLabel="清空输入" />
+                  </Field>
+                  <PanelButton disabled={busy} onClick={() => runAccountAction(saveNotifications)}>保存通知设置</PanelButton></section>
                 <section><b>最近查询</b>{searches.length ? searches.slice(0, 8).map((item) => <div className="personal-row" key={item.id}><span>{item.intent.origin?.code} → {item.intent.destination?.code}<small>{item.intent.departureDate} · {new Date(item.createdAt).toLocaleString("zh-CN")}</small></span></div>) : <p>登录后的查询会在这里跨设备恢复。</p>}</section>
-                <section><b>收藏方案</b>{itineraries.length ? itineraries.map((item) => <div className="personal-row" key={item.id}><span>{item.name}<small>{item.itinerary.seller?.name ?? "来源待核验"} · {new Date(item.updatedAt).toLocaleString("zh-CN")}</small></span><GlassButton disabled={busy} onClick={() => runAccountAction(() => deleteItinerary(item.id))}>删除</GlassButton></div>) : <p>在搜索结果中收藏方案后会显示在这里。</p>}</section>
-                <section><b>设备会话</b>{devices.map((device) => <div className="device-row" key={device.token}><span>{device.userAgent || "未知设备"}<small>{new Date(device.createdAt).toLocaleString("zh-CN")}</small></span><GlassButton disabled={busy} onClick={() => runAccountAction(() => revoke(device.token))}>撤销</GlassButton></div>)}<GlassButton disabled={busy} onClick={() => runAccountAction(signOutEverywhere)}>退出全部设备</GlassButton></section>
-                <section><b>数据管理</b><div className="account-actions"><GlassButton disabled={busy} onClick={() => runAccountAction(exportData)}>导出数据</GlassButton></div><label>删除账号前输入密码<input type="password" value={password} onChange={(event) => setPassword(event.target.value)} autoComplete="current-password" /></label><GlassButton ref={deleteTriggerRef} disabled={busy} className="danger-button" onClick={() => { setDeleteMessage(""); setConfirmDelete(true); }}>删除账号</GlassButton></section>
+                <section><b>收藏方案</b>{itineraries.length ? itineraries.map((item) => <div className="personal-row" key={item.id}><span>{item.name}<small>{item.itinerary.seller?.name ?? "来源待核验"} · {new Date(item.updatedAt).toLocaleString("zh-CN")}</small></span><PanelButton disabled={busy} onClick={() => runAccountAction(() => deleteItinerary(item.id))}>删除</PanelButton></div>) : <p>在搜索结果中收藏方案后会显示在这里。</p>}</section>
+                <section><b>设备会话</b>{devices.map((device) => <div className="device-row" key={device.token}><span>{device.userAgent || "未知设备"}<small>{new Date(device.createdAt).toLocaleString("zh-CN")}</small></span><PanelButton disabled={busy} onClick={() => runAccountAction(() => revoke(device.token))}>撤销</PanelButton></div>)}<PanelButton disabled={busy} onClick={() => runAccountAction(signOutEverywhere)}>退出全部设备</PanelButton></section>
+                <section><b>数据管理</b><div className="account-actions"><PanelButton disabled={busy} onClick={() => runAccountAction(exportData)}>导出数据</PanelButton></div>
+                  <Field name="password" className="grid gap-2">
+                    <FieldLabel>删除账号前输入密码</FieldLabel>
+                    <PanelInput size="md" value={password} onValueChange={setPassword} clearLabel="清空输入" type="password" autoComplete="current-password" />
+                  </Field>
+                  <PanelButton ref={deleteTriggerRef} disabled={busy} className="text-red-800!" onClick={() => { setDeleteMessage(""); setConfirmDelete(true); }}>删除账号</PanelButton></section>
               </div>
             )}
             <div className="account-message-slot">{(message || (busy && session)) && <p className="account-message" role="status">{busy ? "正在处理…" : message}</p>}</div>
-      </GlassDialog>
-      <GlassDialog open={open && confirmDelete} onClose={() => setConfirmDelete(false)} triggerRef={deleteTriggerRef}
-        className="modal confirmation-modal" labelledBy="delete-account-title" describedBy="delete-account-description">
-        <p className="section-kicker">ACCOUNT & PRIVACY</p>
-        <h2 id="delete-account-title">确定删除账号？</h2>
+      </WorkspaceDialog>
+      <WorkspaceDialog open={open && confirmDelete} onClose={() => setConfirmDelete(false)} triggerRef={deleteTriggerRef}
+        className="modal confirmation-modal" describedBy="delete-account-description">
+
+        <GlassDialogTitle id="delete-account-title">确定删除账号？</GlassDialogTitle>
         <p id="delete-account-description">账号、提醒和全部个人数据将被永久删除，无法恢复。公共去身份化价格观测不受影响。</p>
         {deleteMessage && <p className="field-error" role="alert">{deleteMessage}</p>}
         <div className="confirmation-actions">
-          <GlassButton className="secondary-button" onClick={() => setConfirmDelete(false)}>保留账号</GlassButton>
-          <GlassButton className="danger-button" disabled={deleting} onClick={deleteAccount}>{deleting ? "正在删除…" : "永久删除"}</GlassButton>
+          <DialogClose className="panel-button" disabled={deleting}>保留账号</DialogClose>
+          <GlassSlideToConfirm size="md" className="flex-1" fillClassName="bg-red-700 text-white"
+            hint={false} pendingLabel="正在删除" successLabel="已删除" errorLabel="删除未完成，重新滑动"
+            onConfirm={deleteAccount} onConfirmError={cause => setDeleteMessage(cause instanceof Error ? cause.message : "删除未完成，请稍后重试。")}>
+            滑动以永久删除
+          </GlassSlideToConfirm>
         </div>
-      </GlassDialog>
+      </WorkspaceDialog>
     </>
   );
 }

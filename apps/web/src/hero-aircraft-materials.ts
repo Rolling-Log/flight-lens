@@ -1,3 +1,4 @@
+import { skinFor, skinPrimitives } from "./airframe-skin";
 import { Color, Group, Material, Mesh, MeshPhysicalMaterial, MeshStandardMaterial, Vector3 } from "three";
 
 const surfaceDetail = /* glsl */`
@@ -30,13 +31,15 @@ export function finishAircraft(model: Group) {
     if (!(object instanceof Mesh)) return;
     object.castShadow = true;
     object.receiveShadow = true;
+    const body = object.userData.cad_body ?? object.parent?.userData.cad_body;
     const nacelle = [1, 10, 13, 18].includes(object.userData.cad_body);
     const fan = [4, 11, 14, 15].includes(object.userData.cad_body);
     if (nacelle || fan) object.geometry.computeBoundingBox();
     const intake = nacelle ? object.geometry.boundingBox!.max.x : null;
     const fanCenter = fan ? object.geometry.boundingBox!.getCenter(new Vector3()) : null;
     const finish = (source: MeshStandardMaterial) => {
-      const key = `${source.uuid}:${intake ?? fanCenter?.toArray().join(",") ?? "skin"}`;
+      const skinCode = skinFor(body, source.name);
+      const key = `${body}:${source.uuid}:${intake ?? fanCenter?.toArray().join(",") ?? "skin"}`;
       const existing = replacements.get(key);
       if (existing) return existing;
       const material = new MeshPhysicalMaterial({
@@ -47,24 +50,28 @@ export function finishAircraft(model: Group) {
       });
       material.metalness = 0;
       material.roughness = .48;
-      material.clearcoat = 1;
-      material.clearcoatRoughness = .085;
+      material.clearcoat = .48;
+      material.clearcoatRoughness = .13;
       material.ior = 1.5;
-      material.specularIntensity = .3;
-      const painted = /glacier|porcelain|midnight/.test(source.name) && !fan;
+      material.specularIntensity = .62;
+
       if (source.name.includes("glacier")) {
-        material.color = new Color("#6daccb");
+        material.color = new Color("#76bde5");
         // The blue livery is a metallic-effect basecoat under a dielectric clear finish.
-        material.metalness = .42;
-        material.roughness = .24;
+        material.metalness = .38;
+        material.roughness = .225;
+        material.clearcoat = .83;
+        material.clearcoatRoughness = .103;
       } else if (source.name.includes("porcelain")) {
         material.color = new Color("#dfe6e9");
-        material.clearcoatRoughness = .11;
+        material.metalness = body === 5 || body === 27 ? .84 : .38;
+        material.roughness = .28;
+        material.clearcoat = .14;
       } else if (source.name.includes("midnight")) {
         material.color = new Color("#163249");
       } else if (source.name.includes("glass")) {
         material.color = new Color("#0e1921");
-        material.roughness = .045;
+        material.roughness = .085;
         material.clearcoat = 0;
         material.ior = 1.52;
         material.specularIntensity = 1;
@@ -81,7 +88,7 @@ export function finishAircraft(model: Group) {
         material.clearcoat = 0;
       }
       if (fan) {
-        material.color.set("#9ba9b5");
+        material.color.set("#606b78");
         material.metalness = 1;
         material.roughness = .34;
         material.clearcoat = 0;
@@ -93,7 +100,7 @@ export function finishAircraft(model: Group) {
         shader.fragmentShader = shader.fragmentShader.replace("#include <common>",
           "#include <common>\nvarying float vOcclusion;\nvarying vec3 vSurfacePosition;")
           .replace("#include <aomap_fragment>", `#include <aomap_fragment>
-            float cavity = ${fan ? "mix(.48, 1.0, vOcclusion)" : "vOcclusion"};
+            float cavity = ${fan ? "mix(.58, 1.0, vOcclusion)" : "vOcclusion"};
             reflectedLight.indirectDiffuse *= cavity;
             #if defined(USE_ENVMAP)
               reflectedLight.indirectSpecular *= computeSpecularOcclusion(saturate(dot(geometryNormal, geometryViewDir)), cavity, material.roughness);
@@ -102,23 +109,29 @@ export function finishAircraft(model: Group) {
               clearcoatSpecularIndirect *= computeSpecularOcclusion(saturate(dot(geometryClearcoatNormal, geometryViewDir)), cavity, material.clearcoatRoughness);
             #endif
           `);
-        if (painted || source.name.includes("aluminium")) {
+        if (!fan) {
+          if (intake !== null) {
+            shader.uniforms.intakeFront = { value: intake };
+            shader.uniforms.intakeY = { value: object.geometry.boundingBox!.getCenter(new Vector3()).y };
+          }
           shader.fragmentShader = shader.fragmentShader
-            .replace("void main() {", surfaceDetail + "\nvoid main() {")
-            .replace("#include <roughnessmap_fragment>", `#include <roughnessmap_fragment>
-              float finishVariation = finishNoise(vSurfacePosition * vec3(1.6, 3.0, 3.0)) - .5;
-              roughnessFactor += finishVariation * .035;
-              float finishHeight = finishNoise(vSurfacePosition * 2.4) * .00065;
+            .replace("void main() {", surfaceDetail + skinPrimitives +
+              (intake !== null ? "uniform float intakeFront, intakeY;\n" : "") + "void main() {")
+            .replace("#include <color_fragment>", `#include <color_fragment>
+              vec3 p = vSurfacePosition;
+              vec3 skin = diffuseColor.rgb;
+              float steel = metalness, polish = roughness, relief = 0., seam = 0.;
+              ${skinCode}
+              float variation = finishNoise(p * vec3(1.5, 3.0, 3.0)) - .5;
+              diffuseColor.rgb = skin * (1. - .68*clamp(seam,0.,1.) + .019*variation);
+              float height = relief + variation * .0016;
             `)
-            .replace("#include <normal_fragment_maps>", "#include <normal_fragment_maps>\nnormal = finishNormal(normal, finishHeight);")
+            .replace("#include <roughnessmap_fragment>", "#include <roughnessmap_fragment>\nroughnessFactor = clamp(polish + variation*.046 + .12*seam,.06,1.);")
+            .replace("#include <metalnessmap_fragment>", "#include <metalnessmap_fragment>\nmetalnessFactor = steel;")
+            .replace("#include <normal_fragment_maps>", "#include <normal_fragment_maps>\nnormal = finishNormal(normal, height);")
             .replace("#include <clearcoat_normal_fragment_maps>", `#include <clearcoat_normal_fragment_maps>
               #ifdef USE_CLEARCOAT
-                clearcoatNormal = finishNormal(clearcoatNormal, finishHeight);
-              #endif
-            `)
-            .replace("#include <lights_physical_fragment>", `#include <lights_physical_fragment>
-              #ifdef USE_CLEARCOAT
-                material.clearcoatRoughness = clamp(material.clearcoatRoughness + finishVariation * .025, .08, 1.0);
+                clearcoatNormal = finishNormal(clearcoatNormal, height);
               #endif
             `);
         }
@@ -134,23 +147,8 @@ export function finishAircraft(model: Group) {
             `)
             .replace("#include <metalnessmap_fragment>", "#include <metalnessmap_fragment>\nmetalnessFactor *= 1.0 - paint;");
         }
-        if (intake !== null) {
-          shader.uniforms.intakeFront = { value: intake };
-          shader.fragmentShader = shader.fragmentShader.replace("#include <common>", "#include <common>\nuniform float intakeFront;")
-            .replace("#include <color_fragment>", `#include <color_fragment>
-              float intakeLip = smoothstep(intakeFront - .26, intakeFront - .12, vSurfacePosition.x);
-              diffuseColor.rgb = mix(diffuseColor.rgb, vec3(.68, .71, .75), intakeLip);
-            `)
-            .replace("#include <metalnessmap_fragment>", "#include <metalnessmap_fragment>\nmetalnessFactor = mix(metalnessFactor, 1.0, intakeLip);")
-            .replace("#include <lights_physical_fragment>", `#include <lights_physical_fragment>
-              material.roughness = mix(material.roughness, .19, intakeLip);
-              #ifdef USE_CLEARCOAT
-                material.clearcoat *= 1.0 - intakeLip;
-              #endif
-            `);
-        }
       };
-      material.customProgramCacheKey = () => `cad-finish-v4:${nacelle}:${fan}:${painted}:${source.name.includes("aluminium")}`;
+      material.customProgramCacheKey = () => "707:" + skinCode + ":" + fan;
       replacements.set(key, material);
       originals.add(source);
       return material;

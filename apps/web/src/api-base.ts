@@ -2,6 +2,8 @@ export function resolveApiBase(
   configuredBase: string | undefined,
   hostname: string,
 ): string {
+  if (hostname === "flightlens.cn" || hostname === "www.flightlens.cn" ||
+      /^(?:[a-z0-9-]+--)?flight-lens-staging\.netlify\.app$/.test(hostname)) return "/api/backend";
   if (configuredBase) return configuredBase.replace(/\/$/, "");
   if (["127.0.0.1", "localhost"].includes(hostname)) {
     return "http://127.0.0.1:4000";

@@ -5,6 +5,9 @@ const nextConfig: NextConfig = {
   env: { NEXT_PUBLIC_BUILD_REVISION: (process.env.COMMIT_REF ?? "local").slice(0, 7) },
   outputFileTracingRoot: path.join(__dirname, "../.."),
   reactStrictMode: true,
+  outputFileTracingIncludes: {
+    "/ordinary/search": ["../../packages/connectors/node_modules/@fly-ai/flyai-cli/dist/flyai-bundle.cjs"],
+  },
   poweredByHeader: false,
   allowedDevOrigins: ["127.0.0.1", "localhost"],
   webpack(config) {
@@ -14,6 +17,10 @@ const nextConfig: NextConfig = {
       ".cjs": [".cts", ".cjs"],
     };
     return config;
+  },
+  async rewrites() {
+    if (process.env.NETLIFY || process.env.NEXT_PUBLIC_API_BASE_URL !== "/api/backend") return [];
+    return [{ source: "/api/backend/:path*", destination: "https://flight-lens-api.onrender.com/:path*" }];
   },
   async headers() {
     return [

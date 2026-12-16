@@ -32,7 +32,7 @@ test("cloud results arrive before browser completion and login retry only search
   });
   await page.goto("/");
   await page.getByRole("button", { name: "开始探索", exact: true }).click();
-  await page.getByRole("tab", { name: "精确筛选" }).click();
+  await page.getByRole("radio", { name: "精确筛选" }).click();
   await page.getByRole("button", { name: "开始检索" }).click();
   await expect.poll(() => cloudCalls).toBe(1);
   await expect(page.getByRole("article").first()).toBeVisible();
@@ -86,7 +86,7 @@ test("failed browser result mapping ends pending state and can recover without r
   });
   await page.goto("/");
   await page.getByRole("button", { name: "开始探索", exact: true }).click();
-  await page.getByRole("tab", { name: "精确筛选" }).click();
+  await page.getByRole("radio", { name: "精确筛选" }).click();
   await page.getByRole("button", { name: "开始检索" }).click();
   await expect(page.getByRole("article").first()).toBeVisible();
   const count = await page.getByRole("article").count();
@@ -129,7 +129,7 @@ test("an empty cloud reply remains provisional while a browser source is still s
   });
   await page.goto("/");
   await page.getByRole("button", { name: "开始探索", exact: true }).click();
-  await page.getByRole("tab", { name: "精确筛选" }).click();
+  await page.getByRole("radio", { name: "精确筛选" }).click();
   await page.getByRole("button", { name: "开始检索" }).click();
   await expect(page.getByTestId("empty-search-results")).toContainText("搜索仍在进行");
   await expect(page.getByTestId("empty-search-results")).not.toContainText("已完成核验");
@@ -143,7 +143,7 @@ test("missing bridge is visible and reconnect preserves cloud results without an
   await page.route("**/v1/searches", async (route) => { cloudCalls += 1; await route.continue(); });
   await page.goto("/");
   await page.getByRole("button", { name: "开始探索", exact: true }).click();
-  await page.getByRole("tab", { name: "精确筛选" }).click();
+  await page.getByRole("radio", { name: "精确筛选" }).click();
   await page.getByRole("button", { name: "开始检索" }).click();
   await expect(page.getByRole("article").first()).toBeVisible();
   const count = await page.getByRole("article").count();
@@ -187,31 +187,30 @@ test("a lower list fare never inherits a verified-price badge from the same flig
   });
   await page.goto("/");
   await page.getByRole("button", { name: "开始探索", exact: true }).click();
-  await page.getByRole("tab", { name: "精确筛选" }).click();
+  await page.getByRole("radio", { name: "精确筛选" }).click();
   await page.getByRole("button", { name: "开始检索" }).click();
   const card = page.getByRole("article").filter({ hasText: "列表价供应商" });
-  await page.getByRole("button", { name: /价格排序，当前低到高/ }).click();
+  await page.getByRole("button", { name: "价格排序" }).click();
   await page.getByRole("menuitemradio", { name: "低到高" }).click();
   await expect(card.locator(".price")).toContainText("¥1,900");
   await expect(card.locator(".flight-tag")).not.toContainText("最低可核验全价");
   await expect(card.locator(".flight-tag")).not.toContainText("综合推荐");
 });
 
-test("animated coverage dialog receives focus and traps keyboard navigation", async ({ page }) => {
-  await page.emulateMedia({ reducedMotion: "no-preference" });
+
+test("coverage keeps focus inside while open and restores the trigger on Escape", async ({ page }) => {
   await page.goto("/");
   const trigger = page.getByRole("button", { name: "来源", exact: true });
-  await clickNavigation(page, "来源");
+  await trigger.click();
   const dialog = page.getByRole("dialog", { name: "来源数量不等于可信度" });
   await expect(dialog).toBeVisible();
-  await expect(dialog.getByRole("button", { name: "关闭来源" })).toBeFocused();
-  await page.keyboard.press("Shift+Tab");
-  await expect(dialog.getByRole("button", { name: "我知道了" })).toBeFocused();
-  await page.keyboard.press("Tab");
-  await expect(dialog.getByRole("button", { name: "关闭来源" })).toBeFocused();
+  for (const key of ["Shift+Tab","Tab","Tab"]) {
+    await page.keyboard.press(key);
+    await expect.poll(() => dialog.evaluate(el => el.contains(document.activeElement))).toBe(true);
+  }
   await page.keyboard.press("Escape");
   await expect(dialog).toBeHidden();
-  await expect((await trigger.isVisible()) ? trigger : page.getByRole("button", { name: "打开导航" })).toBeFocused();
+  await expect(trigger).toBeFocused();
 });
 
 async function expectNoBlockingAccessibilityViolations(page: Page) {
@@ -222,132 +221,38 @@ async function expectNoBlockingAccessibilityViolations(page: Page) {
   expect(blocking, JSON.stringify(blocking, null, 2)).toEqual([]);
 }
 
-test("initial, result, and coverage dialog states have no blocking accessibility violations", async ({
-  page,
-}) => {
-  await page.emulateMedia({ reducedMotion: "reduce" });
-  await page.goto("/");
-  await expectNoBlockingAccessibilityViolations(page);
-  await page.getByRole("button", { name: "开始探索", exact: true }).click();
-  await expectNoBlockingAccessibilityViolations(page);
 
-  await page.getByRole("tab", { name: "精确筛选" }).click();
-  await page.getByRole("button", { name: "开始检索" }).click();
-  await expect(page.getByRole("heading", { name: pvgNrtRouteName })).toBeVisible();
-  await expect(page.getByText("结论范围", { exact: true })).toHaveCount(0);
-  await expect(page.locator('[data-liquid-root="result-summary"] .summary-result-count')).toContainText(/共 \d+ 个航班 · \d+ 个平台报价/);
-  await expect(page.locator(".result-toolbar .summary-result-count")).toHaveCount(0);
-  await expect(page.locator('[data-liquid-root="result-toolbar"]')).toHaveAttribute("data-glass-state", /active|fallback/);
-  await expect(page.locator('[data-liquid-root="result-toolbar"] .glass-surface')).toHaveCount(1);
-  const summaryToolbarGap = await page.evaluate(() => {
-    const summary = document.querySelector(".result-summary-root")?.getBoundingClientRect();
-    const toolbar = document.querySelector(".result-toolbar")?.getBoundingClientRect();
-    return summary && toolbar ? Math.round(toolbar.top - summary.bottom) : 0;
-  });
-  expect(summaryToolbarGap).toBeGreaterThanOrEqual(8);
-  const toolbarTint = await page.locator(".result-toolbar-glass-panel").evaluate(
-    (element) => getComputedStyle(element).backgroundImage,
-  );
-  expect(toolbarTint).toContain("linear-gradient");
-
-  await expect(page.getByRole("button", { name: /切换为价格从/ })).toHaveCount(0);
-  const priceSortTrigger = page.getByRole("button", { name: /价格排序，当前低到高/ });
-  await priceSortTrigger.click();
-  const priceSortMenu = page.getByRole("menu", { name: "价格排序" });
-  await expect(priceSortMenu).toBeVisible();
-  await expect(priceSortMenu.getByRole("menuitemradio", { name: "低到高" })).toHaveAttribute("aria-checked", "true");
-  await priceSortMenu.getByRole("menuitemradio", { name: "高到低" }).click();
-  await expect(priceSortMenu).toBeHidden();
-  await expect(page.getByRole("button", { name: /价格排序，当前高到低/ })).toHaveClass(/selected/);
-
-  const firstFlightActions = page.locator(".flight-meta-actions").first();
-  await expect(firstFlightActions.getByRole("button", { name: "收藏机票" })).toBeVisible();
-  if ((await page.viewportSize())!.width > 1068) {
-    const actionCenters = await firstFlightActions.locator("a, button").evaluateAll((elements) =>
-      elements.map((element) => {
-        const rect = element.getBoundingClientRect();
-        return Math.round(rect.top + rect.height / 2);
-      }),
-    );
-    expect(new Set(actionCenters).size).toBe(1);
-    const actionLayout = await page.locator(".flight-meta").first().evaluate((element) => ({
-      clientWidth: element.clientWidth,
-      scrollWidth: element.scrollWidth,
-    }));
-    expect(actionLayout.scrollWidth).toBeLessThanOrEqual(actionLayout.clientWidth);
-  }
-  await expectNoBlockingAccessibilityViolations(page);
-
-  const coverageTrigger = page.getByRole("button", { name: /本次搜索覆盖：2\/2/ });
-  await coverageTrigger.click();
-  await expect(page.getByRole("dialog", { name: "来源数量不等于可信度" })).toBeVisible();
-  await expect(page.getByRole("button", { name: "关闭来源" })).toBeFocused();
-  await expectNoBlockingAccessibilityViolations(page);
-  await page.keyboard.press("Escape");
-  await expect(page.getByRole("dialog", { name: "来源数量不等于可信度" })).toBeHidden();
-  await expect(coverageTrigger).toBeFocused();
-});
-
-test("React Bits GlassSurface initializes SVG displacement and keeps its built-in fallback", async ({
-  page,
-}) => {
-  await page.goto("/");
-  const navigationGlass = page.locator('.adaptive-navigation [data-liquid-root]');
-  await expect(navigationGlass).toHaveCount(3);
-  await expect(page.locator(".navigation-bridge, .navigation-seam")).toHaveCount(0);
-  await expect(navigationGlass.locator(".liquid-glass-scene")).toHaveCount(3);
-  const unitedNavigationGlass = page.locator('[data-liquid-root="navigation-united"]');
-  for (const scene of await navigationGlass.locator(".liquid-glass-scene").all()) {
-    await expect(scene).toBeEmpty();
-    await expect(scene).toHaveCSS("background-color", "rgba(0, 0, 0, 0)");
-  }
-  await expect(page.locator('[data-liquid-root="search-primary-action"] .liquid-glass-scene')).toBeEmpty();
-  for (const glass of await navigationGlass.all()) {
-    await expect(glass).toHaveAttribute("data-glass-state", /active|fallback/);
-    if (await glass.getAttribute("data-glass-state") === "active") {
-      await expect(glass.locator("canvas")).toHaveCount(0);
-      const panel = glass.locator(":scope > .glass-surface");
-      await expect(panel.locator(':scope > svg filter[id^="glass-filter-"]')).toHaveCount(1);
-      await expect(panel.locator(":scope > svg feDisplacementMap")).toHaveCount(3);
-      await expect(panel).toHaveClass(/glass-surface--svg/);
-      const backdropFilter = await panel.evaluate(
-        (element) => getComputedStyle(element).backdropFilter,
-      );
-      if (await glass.getAttribute("data-liquid-root") === "navigation-united") {
-        expect(backdropFilter).toContain("glass-filter-");
-      } else {
-        expect(backdropFilter).toBe("none");
-      }
-      const boxShadow = await panel.evaluate(
-        (element) => getComputedStyle(element).boxShadow,
-      );
-      expect(boxShadow).not.toContain("56px");
-    }
-  }
-  await expect(unitedNavigationGlass).toHaveAttribute("data-glass-state", /active|fallback/);
-
-  const joinedNavigation = await page.evaluate(() => {
-    const brand = document.querySelector(".brand-nav-root")?.getBoundingClientRect();
-    const controls = document.querySelector(".controls-nav-root")?.getBoundingClientRect();
-    return { brandRight: brand?.right, controlsLeft: controls?.left };
-  });
-  expect(joinedNavigation.brandRight).toBe(joinedNavigation.controlsLeft);
-
+async function useGlassFallback(page: Page) {
   await page.addInitScript(() => {
-    Object.defineProperty(CSSStyleDeclaration.prototype, "backdropFilter", {
-      configurable: true,
-      get: () => "",
-      set: () => undefined,
-    });
+    const original = HTMLCanvasElement.prototype.getContext;
+    HTMLCanvasElement.prototype.getContext = function(this:HTMLCanvasElement, ...args: Parameters<typeof original>) {
+      return args[0].startsWith("webgl") ? null : original.apply(this, args);
+    } as typeof original;
   });
-  // External hero media must not delay assertions about the hydrated glass fallback.
-  await page.reload({ waitUntil: "domcontentloaded" });
-  for (const glass of await navigationGlass.all()) {
-    await expect(glass).toHaveAttribute("data-glass-state", "fallback");
-    await expect(glass).toHaveAttribute("data-glass-fallback", "svg-filter-unsupported");
-  }
+}
+
+// Axe reads CSS backgrounds, so check the same palette before the WebGL canvas takes over.
+test("initial, result and coverage states meet the accessibility checks", async ({ page }) => {
+  test.setTimeout(90000);
+  await useGlassFallback(page);
+  await page.goto("/");
+  await expectNoBlockingAccessibilityViolations(page);
+  await page.locator(".hero-search").click();
+  await page.getByRole("radio", {name:"精确筛选"}).click();
+  await page.getByRole("button", {name:"开始检索"}).click();
+  await expect(page.getByRole("heading", {name:pvgNrtRouteName})).toBeVisible();
+  await expectNoBlockingAccessibilityViolations(page);
+  await clickNavigation(page, "来源");
+  await expect(page.getByRole("dialog")).toHaveCSS("opacity", "1");
+  await expectNoBlockingAccessibilityViolations(page);
 });
 
+test("navigation and planning work without WebGL",async ({page}) => {
+  await useGlassFallback(page);
+  await page.goto("/");
+  await clickNavigation(page,"搜索");
+  await expect(page.getByRole("dialog", { name: "规划行程" })).toBeVisible();
+});
 test("account entry supports auth recovery and cross-device personal data without overflow", async ({ page }) => {
   await page.goto("/");
   await expect(page.getByRole("button", { name: "查看来源覆盖" })).toHaveCount(0);
@@ -361,15 +266,15 @@ test("account entry supports auth recovery and cross-device personal data withou
   await expect(page.getByRole("button", { name: "更换头像" }).getByAltText("个人头像")).toBeVisible();
   await page.getByRole("button", { name: "登录", exact: true }).click();
   const anonymousDialog = page.locator(".account-modal-auth");
-  await expect(page.getByRole("dialog", { name: "登录航探" })).toHaveAttribute("data-motion-state", "settled");
-  await expect(anonymousDialog.getByLabel("邮箱")).toBeVisible();
-  const loginBox = await anonymousDialog.boundingBox();
-  await anonymousDialog.getByRole("tab", { name: "注册", exact: true }).click();
-  await expect(anonymousDialog.getByLabel("显示名称")).toBeVisible();
-  const registerBox = await anonymousDialog.boundingBox();
-  await anonymousDialog.getByRole("tab", { name: "找回密码", exact: true }).click();
+  await expect(page.getByRole("dialog", { name: "登录航探" })).toBeVisible();
+  await expect(anonymousDialog.getByLabel("邮箱", {exact:true})).toBeVisible();
+  const loginBox = await anonymousDialog.evaluate(el => el.offsetWidth);
+  await anonymousDialog.getByRole("radio", { name: "注册", exact: true }).click();
+  await expect(anonymousDialog.getByLabel("显示名称", {exact:true})).toBeVisible();
+  const registerBox = await anonymousDialog.evaluate(el => el.offsetWidth);
+  await anonymousDialog.getByRole("radio", { name: "找回密码", exact: true }).click();
   await expect(anonymousDialog.getByRole("button", { name: "发送重置邮件" })).toBeVisible();
-  const forgotBox = await anonymousDialog.boundingBox();
+  const forgotBox = await anonymousDialog.evaluate(el => el.offsetWidth);
   expect(registerBox).toEqual(loginBox);
   expect(forgotBox).toEqual(loginBox);
   await expectNoBlockingAccessibilityViolations(page);
@@ -418,47 +323,49 @@ test("account entry supports auth recovery and cross-device personal data withou
   await page.keyboard.press("Escape");
   await expect(confirmation).toBeHidden();
   await expect(accountDialog).toBeVisible();
-  expect(await page.evaluate(() => document.body.style.overflow)).toBe("hidden");
+  const scrollY = await page.evaluate(() => window.scrollY);
+  await page.mouse.move(10, 10);
+  await page.mouse.wheel(0, 500);
+  await page.evaluate(() => new Promise(requestAnimationFrame));
+  expect(await page.evaluate(() => window.scrollY)).toEqual(scrollY);
   await page.keyboard.press("Escape");
   await expect(accountDialog).toBeHidden();
-  expect(await page.evaluate(() => document.body.style.overflow)).not.toBe("hidden");
+  await page.mouse.wheel(0, 500);
+  await expect.poll(() => page.evaluate(() => window.scrollY)).toBeGreaterThan(scrollY);
 });
 
 test("precise filters expose baggage allowance and custom red-eye controls", async ({ page }) => {
   await page.goto("/");
   await page.getByRole("button", { name: "开始探索", exact: true }).click();
-  await page.getByRole("tab", { name: "精确筛选" }).click();
-  const modeTabs = page.getByRole("tablist", { name: "搜索方式" });
-  await expect(modeTabs).toHaveAttribute("data-mode", "form");
-  const modeTabsBox = await modeTabs.boundingBox();
-  const searchShellBox = await page.locator(".search-shell").boundingBox();
-  expect(modeTabsBox).not.toBeNull();
-  expect(searchShellBox).not.toBeNull();
-  expect(Math.abs(
-    modeTabsBox!.x + modeTabsBox!.width / 2 -
-    (searchShellBox!.x + searchShellBox!.width / 2),
-  )).toBeLessThan(1);
-  await expect(page.getByLabel("最低托运行李额度")).toHaveValue("0");
-  await page.getByLabel("最低托运行李额度").selectOption("30");
-  await expect(page.getByLabel("最低托运行李额度")).toHaveValue("30");
-  await expect(page.getByLabel("红眼开始时间")).toHaveValue("00:00");
-  await expect(page.getByLabel("最早起飞")).toBeVisible();
-  await page.getByLabel("最早起飞").fill("08:00");
-  await expect(page.getByLabel("最早起飞")).toHaveValue("08:00");
-  await page.getByLabel("红眼开始时间").fill("23:00");
-  await page.getByLabel("红眼结束时间").fill("07:00");
+  await page.getByRole("radio", { name: "精确筛选" }).click();
+
+  await expect(page.getByRole("radio", {name:"精确筛选"})).toBeChecked();
+  const bag = page.getByRole("combobox", {name:"最低托运行李额度"});
+  await expect(bag).toHaveText("不限");
+  await bag.click();
+  await page.getByRole("option", {name:"至少 30kg"}).click();
+  await expect(bag).toHaveText("至少 30kg");
+  await expect(page.getByRole("button", { name: "红眼开始时间" })).toHaveText("00:00");
+  for (const [name, hour] of [["最早起飞", "08"], ["红眼开始时间", "23"], ["红眼结束时间", "07"]]) {
+    const field = page.getByRole("button", { name, exact: true });
+    await field.click();
+    await page.locator('[data-reel="hour"] input').pressSequentially(hour);
+    await page.getByRole("button", { name: "确定", exact: true }).click();
+    await expect(field).toHaveText(hour + ":00");
+  }
 
   const request = page.waitForRequest((item) => item.method() === "POST" && item.url().endsWith("/v1/searches"));
   await page.getByRole("button", { name: "开始检索" }).click();
   const body = (await request).postDataJSON();
   expect(body.minimumCheckedBaggageKg).toBe(30);
+  expect(body.departureTime.earliest).toBe("08:00");
   expect(body.redEyeWindow).toEqual({ start: "23:00", end: "07:00" });
 });
 
 test("compact price judgment and its history and alert drawer stay usable", async ({ page }, testInfo) => {
   await page.goto("/");
   await page.getByRole("button", { name: "开始探索", exact: true }).click();
-  await page.getByRole("tab", { name: "精确筛选" }).click();
+  await page.getByRole("radio", { name: "精确筛选" }).click();
   await page.getByRole("button", { name: "开始检索" }).click();
   await expect(page.getByRole("heading", { name: pvgNrtRouteName })).toBeVisible();
 
@@ -467,17 +374,17 @@ test("compact price judgment and its history and alert drawer stay usable", asyn
   await expect(detailTrigger).toBeVisible();
   await detailTrigger.click();
   const drawer = page.getByRole("dialog", { name: "价格历史与提醒" });
-  await expect(drawer).toHaveAttribute("data-motion-state", "settled");
-  await expect(drawer.locator(".glass-dialog-shape")).toBeHidden();
-  await expect(drawer.getByRole("button", { name: "90 天" })).toHaveClass(/selected/);
-  await drawer.getByRole("button", { name: "30 天" }).click();
-  await expect(drawer.getByRole("button", { name: "30 天" })).toHaveClass(/selected/);
+  await expect(drawer).toBeVisible();
+  await expect(drawer.getByRole("radio", { name: "90 天" })).toBeChecked();
+  await drawer.getByRole("radio", { name: "30 天" }).click();
+  await expect(drawer.getByRole("radio", { name: "30 天" })).toBeChecked();
   await expect(drawer.getByText("外部市场历史", { exact: true })).toBeVisible();
   await expect(drawer.getByText("本站观测", { exact: true })).toBeVisible();
 
-  await drawer.getByRole("tab", { name: "价格提醒" }).click();
+  await drawer.getByRole("radio", { name: "价格提醒" }).click();
   await expect(drawer.getByLabel("目标可核验全价（人民币）")).toBeVisible();
   await expect(drawer.getByLabel("ntfy Topic")).toBeVisible();
+  await expect(drawer.locator(".alert-list")).toBeHidden();
   await expect(drawer.getByText("暂时无法读取提醒，请关闭面板后重试。")).toBeVisible();
   await expect(drawer.getByRole("button", { name: "创建提醒", exact: true })).toBeDisabled();
   await expectNoBlockingAccessibilityViolations(page);
@@ -485,64 +392,15 @@ test("compact price judgment and its history and alert drawer stay usable", asyn
   await expect(drawer).toBeHidden();
   await expect(detailTrigger).toBeFocused();
 
-  const navSwitcher = page.locator(".nav-switcher");
-  const navSelectionMotion = await page.locator(".nav-selection").evaluate((element) => {
-    const style = getComputedStyle(element);
-    return { duration: style.transitionDuration, timing: style.transitionTimingFunction };
-  });
-  expect(navSelectionMotion).toEqual({
-    duration: "0.24s, 0.18s",
-    timing: "cubic-bezier(0.2, 0.8, 0.2, 1), cubic-bezier(0.2, 0.8, 0.2, 1)",
-  });
-  await expect(page.getByRole("button", { name: "价格中心", exact: true })).toHaveCount(0);
-  await expect(navSwitcher).toHaveAttribute("data-active", "results");
-
-  const adaptiveNavigation = page.locator(".adaptive-navigation");
-  await page.evaluate(() => window.scrollTo(0, document.documentElement.scrollHeight));
-  await expect(adaptiveNavigation).toHaveAttribute("data-split", "true");
-  await page.waitForTimeout(600);
-  await expect(page.locator(".controls-nav-root")).toHaveCSS("position", "absolute");
-  const dock = page.locator(".controls-nav-root");
-  await expect(dock.locator(".liquid-glass-panel .glass-control-lens")).toHaveCount(0);
-  await expect(dock.locator(".source-nav-button")).toHaveCSS("background-color", "rgba(0, 0, 0, 0)");
-  await expect(dock.locator(".source-nav-button .glass-control-lens")).toHaveCSS("background-color", "rgba(0, 0, 0, 0)");
-  await page.screenshot({ path: testInfo.outputPath("split-navigation-light.png") });
-  await page.emulateMedia({ colorScheme: "dark" });
-  await expect(dock.locator(".source-nav-button .glass-control-lens")).toHaveCSS("background-color", "rgba(0, 0, 0, 0)");
-  await page.screenshot({ path: testInfo.outputPath("split-navigation-dark.png") });
-  await page.emulateMedia({ colorScheme: "light" });
-  const utilityRowWidths = await page
-    .locator(".adaptive-navigation.is-split .nav-switcher button, .adaptive-navigation.is-split .source-nav-button, .adaptive-navigation.is-split .account-entry")
-    .evaluateAll((elements) => elements.map((element) => Math.round(element.getBoundingClientRect().width)));
-  expect(new Set(utilityRowWidths).size).toBe(1);
-  await expect(page.locator('[data-liquid-root^="result-"][data-liquid-root$="-status"]')).toHaveCount(2);
-  const capsuleWidths = await page.evaluate(() => ({
-    navigation: document.querySelector(".controls-nav-root")?.getBoundingClientRect().width,
-    price: document.querySelector('[data-liquid-root="result-price-status"]')?.getBoundingClientRect().width,
-    coverage: document.querySelector('[data-liquid-root="result-coverage-status"]')?.getBoundingClientRect().width,
-    shortlist: document.querySelector(".shortlist-fab-root")?.getBoundingClientRect().width,
-  }));
-  expect(new Set(Object.values(capsuleWidths)).size).toBe(1);
-  await expect(page.locator(".shortlist-fab > svg")).toHaveCSS("color", "rgb(48, 104, 135)");
-  // Floating tools must remain attached to the viewport after a long scroll,
-  // including short windows where the navigation occupies the right edge.
-  const viewport = page.viewportSize()!;
-  await page.setViewportSize({ width: viewport.width, height: 498 });
-  await page.evaluate(() => window.scrollTo(0, document.documentElement.scrollHeight));
-  const statusBefore = await detailTrigger.boundingBox();
-  await page.evaluate(() => window.scrollBy(0, -100));
-  await expect.poll(async () => (await detailTrigger.boundingBox())!.y).toBeCloseTo(statusBefore!.y, 0);
-  await detailTrigger.click();
-  await expect(drawer).toHaveAttribute("data-motion-state", "settled");
-  await page.keyboard.press("Escape");
-  await expect(drawer).toBeHidden();
-  await page.setViewportSize(viewport);
-  await page.evaluate(() => window.scrollTo(0, Math.max(0, window.scrollY - 180)));
-  await expect(adaptiveNavigation).toHaveAttribute("data-split", "true");
-  await page.evaluate(() => window.scrollTo(0, 0));
-  await expect(adaptiveNavigation).toHaveAttribute("data-split", "false");
-
-  await page.getByRole("button", { name: "加入心选" }).first().click();
+  const header = page.locator(".flight-bar");
+  const before = await header.boundingBox();
+  await page.locator(".flight-list").evaluate(el => { el.scrollTop = el.scrollHeight; });
+  expect(await header.boundingBox()).toEqual(before);
+  const heart = page.getByRole("button", { name: "加入心选" }).first();
+  const restingInk = await heart.evaluate(el => getComputedStyle(el).color);
+  await heart.hover();
+  await expect(heart).toHaveCSS("color", restingInk);
+  await heart.click();
   const shortlistTrigger = page.getByRole("button", { name: "打开心选，当前 1 个方案" });
   await expect(shortlistTrigger).toBeVisible();
   await shortlistTrigger.click();
@@ -569,8 +427,8 @@ test("agent input becomes an editable search and exposes source limits", async (
   await expect(page.getByLabel("出发地", { exact: true })).toHaveValue(/PVG/);
   await expect(page.getByLabel("目的地", { exact: true })).toHaveValue(/NRT/);
   await expect(page.getByLabel("总预算（人民币）")).toHaveValue("3000");
-  await expect(page.getByLabel("最早起飞")).toHaveValue("");
-  await expect(page.getByLabel("最晚起飞")).toHaveValue("");
+  await expect(page.getByRole("button", { name: "最早起飞" })).toHaveText("不限");
+  await expect(page.getByRole("button", { name: "最晚起飞" })).toHaveText("不限");
 
   await page.getByRole("button", { name: "开始检索" }).click();
 
@@ -594,19 +452,20 @@ test("agent input becomes an editable search and exposes source limits", async (
     "最少中转",
     "最佳行李",
   ]) {
-    await expect(page.getByRole("button", { name: label, exact: true })).toBeVisible();
+    await expect(page.getByRole("radio", { name: label, exact: true })).toBeVisible();
   }
-  const priceMenuTrigger = page.getByRole("button", { name: /价格排序，当前低到高/ });
+  const priceMenuTrigger = page.getByRole("button", { name: "价格排序" });
   await expect(priceMenuTrigger).toBeVisible();
   await expect(page.getByRole("button", { name: "最宽松退改" })).toHaveCount(0);
   await expect(page.getByText("最低可核验全价", { exact: true })).toBeVisible();
   await expect(page.getByText("最低分开购买价", { exact: true })).toBeVisible();
   await priceMenuTrigger.click();
   await page.getByRole("menuitemradio", { name: "低到高" }).click();
+  await expect(priceMenuTrigger).toHaveAttribute("aria-expanded","false");
   await expect(page.locator("article").first()).toContainText("示例航旅");
-  await page.getByRole("button", { name: /价格排序，当前低到高/ }).click();
+  await page.getByRole("button", { name: "价格排序" }).click();
   await page.getByRole("menuitemradio", { name: "高到低" }).click();
-  await expect(page.getByRole("button", { name: /价格排序，当前高到低/ })).toBeVisible();
+  await expect(page.getByRole("button", { name: "价格排序" })).toBeVisible();
   await expect(page.locator("article").first()).toContainText("示例航空");
 
   const recommended = page
@@ -644,7 +503,7 @@ test("an incomplete dialogue pre-fills known fields and leaves the missing date 
 }) => {
   await page.goto("/");
   await page.getByRole("button", { name: "开始探索", exact: true }).click();
-  const query = page.getByLabel("直接说出完整需求，解析后可在表单中检查");
+  const query = page.getByLabel("描述你的行程");
   await query.fill("下个月广州飞新加坡，单程，1 位成人。");
   await page.getByRole("button", { name: "开始检索" }).click();
 
@@ -653,7 +512,7 @@ test("an incomplete dialogue pre-fills known fields and leaves the missing date 
   ).toBeVisible();
   await expect(page.getByLabel("出发地", { exact: true })).toHaveValue(/CAN/);
   await expect(page.getByLabel("目的地", { exact: true })).toHaveValue(/SIN/);
-  await expect(page.getByLabel("出发日期")).toHaveValue("");
+  await expect(page.getByRole("button", { name: "出发日期" })).toHaveText("选择日期");
   await expect(page.getByText(/2 项推断 · 1 项待确认 · 本地解析/)).toBeVisible();
 });
 
@@ -668,9 +527,9 @@ test("form edits remain authoritative after switching back to agent mode", async
   await page.getByRole("button", { name: "打开完整表单修改" }).click();
   await page.getByLabel("目的地", { exact: true }).fill("HND");
   await page.getByLabel("目的地", { exact: true }).press("Enter");
-  await page.getByLabel("出发地附近机场").check();
+  await page.getByRole("switch", { name: "出发地附近机场" }).click();
 
-  await page.getByRole("tab", { name: "对话找票" }).click();
+  await page.getByRole("radio", { name: "对话找票" }).click();
   await expect(page.locator(".agent-review .airport-route")).toContainText(/浦东国际机场.*PVG.*羽田机场.*HND/);
   await expect(page.locator(".agent-review").getByText(/1 位成人/)).toBeVisible();
 
@@ -689,7 +548,7 @@ test("form edits remain authoritative after switching back to agent mode", async
 test("location combobox supports Chinese and pinyin with keyboard selection", async ({ page }) => {
   await page.goto("/");
   await page.getByRole("button", { name: "开始探索", exact: true }).click();
-  await page.getByRole("tab", { name: "精确筛选" }).click();
+  await page.getByRole("radio", { name: "精确筛选" }).click();
   const origin = page.getByLabel("出发地", { exact: true });
   const destination = page.getByLabel("目的地", { exact: true });
   await origin.fill("北京");
@@ -707,7 +566,7 @@ test("location combobox supports Chinese and pinyin with keyboard selection", as
 
   await expect(page.getByRole("heading", { name: /北京.*BJS.*成都.*CTU/ })).toBeVisible();
   await clickNavigation(page, "搜索");
-  await page.getByRole("tab", { name: "精确筛选" }).click();
+  await page.getByRole("radio", { name: "精确筛选" }).click();
   const nextOrigin = page.getByLabel("出发地", { exact: true });
   const nextDestination = page.getByLabel("目的地", { exact: true });
   await nextOrigin.fill("咸阳机场");

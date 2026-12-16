@@ -1,31 +1,40 @@
-"use client";
+import type { ComponentPropsWithRef, ReactNode } from "react";
+import { Input, InputClear, InputGroup } from "@ui-sdk/react/input";
+import { Minus, Plus, X } from "lucide-react";
+import { GlassButton } from "@/components/liquid-glass";
 
-import type { ComponentPropsWithRef } from "react";
-import GlassSurface, { type GlassSurfaceConfig } from "./glass-surface";
+type PanelButtonProps = ComponentPropsWithRef<"button"> & { size?: "sm" | "md"; icon?: ReactNode };
 
-export const controlGlassConfig = {
-  borderRadius: 30, borderWidth: 0.08, backgroundOpacity: 0,
-  blur: 2, displace: 0, distortionScale: -28, brightness: 50, opacity: 1,
-  redOffset: 0, greenOffset: 0, blueOffset: 0, saturation: 1,
-  mixBlendMode: "screen",
-} satisfies Partial<GlassSurfaceConfig>;
-
-function GlassControlMaterial() {
-  return <span className="glass-control-material" aria-hidden="true">
-    <GlassSurface as="span" {...controlGlassConfig} width="100%" height="100%" className="glass-control-lens" />
-  </span>;
+export function PanelButton({ className = "", size = "md", icon, children, ...props }: PanelButtonProps) {
+  return <button type="button" className={`panel-button ${className}`} data-size={size} {...props}>{children}{icon}</button>;
 }
 
-export function GlassButton({ className = "", children, type = "button", ...props }: ComponentPropsWithRef<"button">) {
-  return <button {...props} type={type} className={`glass-button ${className}`}>
-    <GlassControlMaterial />{children}
-  </button>;
+type PanelInputProps = Omit<ComponentPropsWithRef<typeof Input>, "size" | "className" | "type"> & {
+  size?: "md" | "lg";
+  type?: "text" | "email" | "password" | "number";
+  clearLabel?: string;
+};
+
+export function PanelInput({ clearLabel, size = "lg", ...props }: PanelInputProps) {
+  return <InputGroup className="field-control" data-size={size}>
+    <Input {...props} />
+    {clearLabel && <InputClear className="field-icon" aria-label={clearLabel}><X aria-hidden /></InputClear>}
+  </InputGroup>;
+}
+
+export function PassengerCount({ value, onChange }: { value: number; onChange(value: number): void }) {
+  return <div className="field-stack"><span>成人数</span>
+    <span className="field-control stepper">
+      <button type="button" className="field-icon" aria-label="减少成人数" disabled={value <= 1} onClick={() => onChange(value - 1)}><Minus /></button>
+      <input type="number" aria-label="成人数" min={1} max={9} value={value}
+        onChange={event => onChange(Math.min(9, Math.max(1, Number(event.target.value))))} />
+      <button type="button" className="field-icon" aria-label="增加成人数" disabled={value >= 9} onClick={() => onChange(value + 1)}><Plus /></button>
+    </span>
+  </div>;
 }
 
 export function GlassLink({ className = "", children, ...props }: ComponentPropsWithRef<"a">) {
-  return <a {...props} className={`glass-button ${className}`}><GlassControlMaterial />{children}</a>;
-}
-
-export function GlassSelection({ className }: { className: string }) {
-  return <span className={`glass-selection ${className}`} aria-hidden="true"><GlassControlMaterial /></span>;
+  return <GlassButton asChild material="tinted" className="bg-[#103951] text-white">
+    <a {...props} className={className}>{children}</a>
+  </GlassButton>;
 }

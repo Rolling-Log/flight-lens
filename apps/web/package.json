@@ -14,6 +14,8 @@
   "dependencies": {
     "@flight-lens/contracts": "workspace:*",
     "@flight-lens/domain": "workspace:*",
+    "@ui-sdk/core": "0.1.0-beta.13",
+    "@ui-sdk/react": "0.1.0-beta.13",
     "better-auth": "1.7.7",
     "lucide-react": "^1.31.0",
     "next": "16.4.6",
@@ -23,6 +25,8 @@
     "three": "^0.187.0"
   },
   "devDependencies": {
+    "@tailwindcss/postcss": "4.3.3",
+    "tailwindcss": "4.3.3",
     "@types/node": "22.19.19",
     "@types/react": "19.2.14",
     "@types/react-dom": "19.2.3",
