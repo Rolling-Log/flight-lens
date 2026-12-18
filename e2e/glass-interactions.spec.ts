@@ -182,3 +182,15 @@ test("time wheels commit minutes, discard canceled changes and clear optional bo
   await expect(early).toHaveText("不限");
   await expect(page.getByRole("button", { name: "最晚起飞" })).toHaveText("22:00");
 });
+
+test("hero opens the planner, preserves edits and restores focus",async ({page}) => {
+  await page.goto("/");
+  const open = page.locator(".hero-search");
+  await open.click();
+  const input = page.getByLabel("描述你的行程");
+  await input.fill("北京到上海");
+  await page.keyboard.press("Escape");
+  await expect(open).toBeFocused();
+  await open.click();
+  await expect(input).toHaveValue("北京到上海");
+});

@@ -355,8 +355,10 @@ test("precise filters expose baggage allowance and custom red-eye controls", asy
   for (const [name, hour] of [["最早起飞", "08"], ["红眼开始时间", "23"], ["红眼结束时间", "07"]]) {
     const field = page.getByRole("button", { name, exact: true });
     await field.click();
-    await page.locator('[data-reel="hour"] input').pressSequentially(hour);
+    const clock = page.getByRole("group", { name: name + "时分", exact: true });
+    await clock.getByRole("spinbutton", { name: "小时" }).pressSequentially(hour);
     await page.getByRole("button", { name: "确定", exact: true }).click();
+    await expect(clock).toHaveCount(0);
     await expect(field).toHaveText(hour + ":00");
   }
 

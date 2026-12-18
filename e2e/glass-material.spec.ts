@@ -1,7 +1,7 @@
 import { expect, test, type Locator } from "@playwright/test";
 
 // Frame-by-frame tracing stalls software WebGL on the CI runner.
-if (process.env.CI) test.use({ trace: "off", screenshot: "only-on-failure" });
+if (process.env.CI) test.use({ deviceScaleFactor: 1, trace: "off", screenshot: "only-on-failure" });
 
 test("only the tool glass is softened, leaving controls and primary actions legible", async ({ page }) => {
   test.setTimeout(120000);
