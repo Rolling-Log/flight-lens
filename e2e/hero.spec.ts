@@ -88,31 +88,40 @@ test("WebGL drag returns to flight and preserves user pause", async ({ page }, t
         return pixels;
       }));
     }));
-    const first = await readFans();
+    const frames = [await readFans()];
     const cloud = document.querySelector(".hero-clouds-foreground i")!;
-    const cloudStart = cloud.getBoundingClientRect().x;
-    const frames = [];
+    const positions = [cloud.getBoundingClientRect().x];
     for (let i = 0; i < 6; i++) {
       await new Promise(resolve => setTimeout(resolve, 95));
       frames.push(await readFans());
+      positions.push(cloud.getBoundingClientRect().x);
     }
     return {
-      fans: first.map((_, index) => Math.max(...frames.map(frame => {
-        const pixels = frame[index];
-        let energy = 0, samples = 0;
+      // Compare each blade pixel across the whole sequence. The stationary inlet
+      // and the choice of initial rotor angle should not dilute visible motion.
+      fans: centers.map((_, index) => {
+        let moving = 0, total = 0;
         for (let y = 0; y < side; y++) for (let x = 0; x < side; x++) {
           if ((x - radius) ** 2 + (y - radius) ** 2 > radius ** 2) continue;
+          total++;
           const start = 4 * (y * side + x);
-          for (let i = start; i < start + 3; i++) energy += (pixels[i] - first[index][i]) ** 2;
-          samples += 3;
+          for (let i = start; i < start + 3; i++) {
+            const samples = frames.map(frame => frame[index][i]);
+            if (Math.max(...samples) - Math.min(...samples) >= 6) {
+              moving++;
+              break;
+            }
+          }
         }
-        return Math.sqrt(energy / samples);
-      }))),
-      cloudTravel: Math.abs(cloud.getBoundingClientRect().x - cloudStart),
+        return moving / total;
+      }),
+      cloudTravel: Math.max(...positions) - Math.min(...positions),
     };
   });
   expect(visibleMotion.fans).toHaveLength(4);
-  for (const difference of visibleMotion.fans) expect(difference).toBeGreaterThan(3);
+  for (const fraction of visibleMotion.fans) {
+    expect(fraction, "Moving area per fan: " + visibleMotion.fans.join(", ")).toBeGreaterThan(.02);
+  }
   expect(visibleMotion.cloudTravel).toBeGreaterThan(30);
   await page.mouse.up();
   await expect(aircraft).toHaveAttribute("data-motion", "flight", { timeout: 12000 });

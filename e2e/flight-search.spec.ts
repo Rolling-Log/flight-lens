@@ -40,7 +40,7 @@ test("cloud results arrive before browser completion and login retry only search
   await expect.poll(() => cloudCalls).toBe(1);
   await expect(page.getByRole("article").first()).toBeVisible();
   await expect(page.locator("#results").getByRole("status")).toContainText("结果陆续返回");
-  await expect(page.getByRole("dialog", { name: "规划行程" })).toHaveCount(0);
+  await expect(page.locator(".search-dialog")).toHaveCount(0);
   await page.getByRole("article").first().getByRole("button", { name: "查看报价详情" }).click();
   await expect(page.getByRole("region", { name: pvgNrtRouteName, includeHidden: true })).toBeVisible();
   await expect.poll(() => page.evaluate(() => typeof (window as typeof window & { finishCompanion?: () => void }).finishCompanion)).toBe("function");
@@ -193,7 +193,7 @@ test("a lower list fare never inherits a verified-price badge from the same flig
   await page.getByRole("button", { name: "开始探索", exact: true }).click();
   await page.getByRole("radio", { name: "精确筛选" }).click();
   await page.getByRole("button", { name: "开始检索" }).click();
-  await expect(page.getByRole("dialog", { name: "规划行程" })).toHaveCount(0);
+  await expect(page.locator(".search-dialog")).toHaveCount(0);
   const card = page.getByRole("article").filter({ hasText: "列表价供应商" });
   await expect(page.getByRole("article").first()).toBeVisible();
   await page.getByRole("button", { name: "价格排序" }).click();
@@ -375,6 +375,7 @@ test("compact price judgment and its history and alert drawer stay usable", asyn
   await page.getByRole("button", { name: "开始探索", exact: true }).click();
   await page.getByRole("radio", { name: "精确筛选" }).click();
   await page.getByRole("button", { name: "开始检索" }).click();
+  await expect(page.locator(".search-dialog")).toHaveCount(0);
   await expect(page.getByRole("heading", { name: pvgNrtRouteName })).toBeVisible();
 
   const card = page.getByRole("region", { name: "现在买贵不贵" });
@@ -440,6 +441,7 @@ test("agent input becomes an editable search and exposes source limits", async (
 
   await page.getByRole("button", { name: "开始检索" }).click();
 
+  await expect(page.locator(".search-dialog")).toHaveCount(0);
   await expect(page.getByRole("heading", { name: pvgNrtRouteName })).toBeVisible();
   await expect(page.getByText("¥2,388").first()).toBeVisible();
   await expect(page.getByText("示例航旅", { exact: true })).toBeVisible();
