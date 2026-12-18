@@ -95,7 +95,7 @@ export function readTrips(raw:unknown,q:Route,id:string,expiresAt:number):Snapsh
 const singleFlightBudget=55000;
 let latest: {key:string; snapshot:Snapshot} | undefined;
 const searchDeadlines=new Map<string,number>();
-export async function findTrips(read:Read,q:Route,signal:AbortSignal,fresh=false) {
+export async function findTrips(read:Read,q:Route,signal:AbortSignal,fresh=false,deadline=Infinity) {
   const key=[q.from.code,q.to.code,q.date].join("/");
   const start=Date.now();
   if (latest?.key===key) {
@@ -110,7 +110,9 @@ export async function findTrips(read:Read,q:Route,signal:AbortSignal,fresh=false
   const searchId=state.search.id;
   for (let i=0; i<3 && state.status!=="complete"; i++) {
     if (!state.pollAgainInSeconds) throw new Error("MISSING_POLL");
-    await delay(state.pollAgainInSeconds*1000,undefined,{signal});
+    const wait=state.pollAgainInSeconds*1000;
+    if (Date.now()+wait>=deadline) break;
+    await delay(wait,undefined,{signal}).catch(error=>{ throw signal.reason ?? error; });
     raw=await read("flights_search",{...search,searchId});
     state=result.parse(raw);
     if (state.search.id!==searchId) throw new Error("DETAIL_MISMATCH");
@@ -136,6 +138,7 @@ export async function findTrips(read:Read,q:Route,signal:AbortSignal,fresh=false
     }
   }
   const snapshot=readTrips({...state,trips:entries},q,searchId,expiresAt);
+  if (state.status!=="complete" && !snapshot.trips.length) throw new DOMException("No matching trips before the deadline","TimeoutError");
   if (prior!==undefined) snapshot.repeatedSearch=true;
   searchDeadlines.set(searchId,snapshot.expiresAt);
   for (const [id,at] of searchDeadlines) if (at+300000<start) searchDeadlines.delete(id);
@@ -458,6 +461,7 @@ export async function priceShortlist(read:Read,snapshot:Snapshot,q:Route,bags:nu
 
 let nextRead=0;
 async function session(q:Route,parent:AbortSignal,fresh=false,budget=singleFlightBudget) {
+  const deadline=Date.now()+budget;
   const signal=AbortSignal.any([parent,AbortSignal.timeout(budget)]);
   const send=await marketSession("https://mcp.wego.com/public-app/v1/mcp",signal);
   const read:Read=async(name,args)=>{
@@ -466,21 +470,22 @@ async function session(q:Route,parent:AbortSignal,fresh=false,budget=singleFligh
     const wait=Math.max(0,nextRead-now);
     nextRead=now+wait+230;
     if (wait) await delay(wait,undefined,{signal}).catch(e=>{ throw signal.reason ?? e; });
-    return send(name,args);
+    try { return await send(name,args); }
+    catch (error) { throw signal.reason ?? error; }
   };
-  const snapshot=await findTrips(read,q,signal,fresh);
+  const snapshot=await findTrips(read,q,signal,fresh,deadline);
   return {read,snapshot};
 }
 
-export async function wego(q:Route, target:Target, bags:number, parent:AbortSignal, fresh=false) {
-  const {read,snapshot}=await session(q,parent,fresh);
+export async function wego(q:Route, target:Target, bags:number, parent:AbortSignal, fresh=false,budget=singleFlightBudget) {
+  const {read,snapshot}=await session(q,parent,fresh,budget);
   const report=await priceTrip(read,snapshot,q,target,bags);
   parent.throwIfAborted();
   return report;
 }
 
-export async function wegoShortlist(q:Route,bags:number,parent:AbortSignal) {
-  const {read,snapshot}=await session(q,parent,true,75000);
+export async function wegoShortlist(q:Route,bags:number,parent:AbortSignal,budget=75000) {
+  const {read,snapshot}=await session(q,parent,true,budget);
   const batch=await priceShortlist(read,snapshot,q,bags);
   parent.throwIfAborted();
   return batch;

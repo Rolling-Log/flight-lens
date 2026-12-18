@@ -77,6 +77,27 @@ test("重新核对发起全新搜索，失败后不复用旧搜索",async()=>{
   assert.equal((await findTrips(read,q,signal)).id,"3");
 });
 
+test("轮询晚于响应期限时保留已返回的航班并逐班核价，不缓存为完整搜索",async()=>{
+  const signal=new AbortController().signal;
+  const pending={...catalog,status:"incomplete",pollAgainInSeconds:25};
+  let calls=0;
+  const snapshot=await findTrips(async()=>{ calls++; return pending; },q,signal,true,Date.now()+22000);
+  assert.equal(calls,1);
+  assert.equal(snapshot.partial,true);
+  const batch=await priceShortlist(async(name)=>{
+    assert.equal(name,"flights_get_trip");
+    return {...response,fares:[other]};
+  },snapshot,q,0);
+  assert.equal(batch.partial,true);
+  assert.equal(batch.reports[0]?.flight,"MU2269");
+  assert.equal(batch.reports[0]?.fares[0]?.total,56800);
+  const next=await findTrips(async()=>({...catalog,search:{...search,id:"completed"}}),q,signal);
+  assert.equal(next.id,"completed");
+  for (const trips of [[],[{...t,legs:[{...leg,departureAirportCode:"PEK"}]}]]) {
+    await assert.rejects(findTrips(async()=>({...pending,trips}),q,signal,true,Date.now()+22000),{name:"TimeoutError"});
+  }
+});
+
 test("仅在有效期能覆盖整次单班核对时复用搜索",async context=>{
   const now=Date.now();
   context.mock.timers.enable({apis:["Date"],now});

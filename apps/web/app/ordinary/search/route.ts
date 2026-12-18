@@ -5,6 +5,9 @@ import { wego, wegoShortlist } from "../../../../../packages/connectors/scripts/
 
 export const runtime = "nodejs";
 
+// Finish collecting seller quotes before the gateway closes idle responses.
+const sellerBudgetMs = 22000;
+
 export async function POST(request: Request) {
   if (!allowSearch(request.headers.get("origin"), request.headers.get("host")) ||
       request.headers.get("content-type")?.split(";")[0] !== "application/json") {
@@ -24,8 +27,8 @@ export async function POST(request: Request) {
       if (input.intent==="leads") {
         return Response.json(await flightLeads(input.query,input.target!,input.platforms!,signal),{headers});
       }
-      const result=input.target ? await wego(input.query,input.target,input.bags,signal,input.intent==="refresh")
-        : await wegoShortlist(input.query,input.bags,signal);
+      const result=input.target ? await wego(input.query,input.target,input.bags,signal,input.intent==="refresh",sellerBudgetMs)
+        : await wegoShortlist(input.query,input.bags,signal,sellerBudgetMs);
       return Response.json(result,{headers});
     } catch (e) {
       const reason = e instanceof Error ? e.message : "";
