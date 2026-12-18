@@ -16,7 +16,7 @@
   button:focus-visible,a:focus-visible,textarea:focus-visible,input:focus-visible { outline:2px solid #246cbe; outline-offset:3px; }
   h1,h2,h3,b,strong { font-weight:620; }
   a:not([data-glass-host]):hover, .brand:hover { color:#15577c; }
-  @media (prefers-reduced-motion:no-preference) { html { scroll-behavior:smooth; } }
+  @media (prefers-reduced-motion:no-preference) { html:has(#approach:target) { scroll-behavior:smooth; } }
 }
 /* Only soften the decorative lens. Keep labels, focus and nested actions at full contrast. */
 .glass-tool > canvas[aria-hidden="true"] { opacity:.5; }

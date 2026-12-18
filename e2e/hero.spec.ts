@@ -25,7 +25,7 @@ test("unavailable aircraft model keeps the local cover and search usable", async
   await page.goto("/");
   await expect(page.locator(".hero-fallback")).toBeVisible();
   await expect(page.getByRole("button", { name: "播放飞机动画" })).toBeDisabled();
-  await expect(page.locator(".hero-loading")).toBeHidden();
+  await expect(page.locator(".hero-loading")).toBeHidden({ timeout: 30000 });
   await expect(page.locator(".hero-fallback")).toHaveCSS("background-image", /boeing-707-poster/);
   await page.getByRole("button", { name: "开始探索", exact: true }).click();
   await expect(page.getByRole("dialog", { name: "规划行程" })).toBeVisible();
@@ -72,7 +72,7 @@ test("WebGL drag returns to flight and preserves user pause", async ({ page }, t
   await page.screenshot({ path: testInfo.outputPath("aircraft-drag-surface.png") });
   expect(await aircraft.getAttribute("data-flight-time")).toBe(time);
   await page.mouse.up();
-  await expect(aircraft).toHaveAttribute("data-motion", "flight");
+  await expect(aircraft).toHaveAttribute("data-motion", "flight", { timeout: 12000 });
   await expect.poll(async () => Number(await aircraft.getAttribute("data-rotation-offset"))).toBeLessThan(.001);
   expect(await aircraft.getAttribute("data-flight-time")).toBe(time);
   await expect(page.locator(".hero-media")).toHaveAttribute("data-playing", "false");

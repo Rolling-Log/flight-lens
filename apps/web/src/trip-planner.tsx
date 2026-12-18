@@ -46,7 +46,7 @@ export function TripPlanner({
               disabled={busy !== "idle"}
             />
             <GlassDropdownMenu tempo="quick">
-              <GlassDropdownMenuTrigger data-glass-fill="" className="glass-tool bg-white! h-12 px-6 text-[15px]">行程示例 <ChevronDown /></GlassDropdownMenuTrigger>
+              <GlassDropdownMenuTrigger data-glass-tempo="quick" data-glass-fill="" className="glass-tool bg-white! h-12 px-6 text-[15px]">行程示例 <ChevronDown /></GlassDropdownMenuTrigger>
               <GlassDropdownMenuContent align="start">
               <GlassDropdownMenuItem disabled={busy !== "idle"} onSelect={() => {
                 const departureDate = dateFromToday(7);

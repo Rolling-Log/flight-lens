@@ -81,7 +81,7 @@ function createAircraft(host: HTMLDivElement, onReady: () => void, onError: () =
 
   function render(time: number) {
     frame = 0;
-    const dt = lastTime ? Math.min((time - lastTime) / 1000, .05) : 0;
+    const dt = lastTime ? Math.min((time - lastTime) / 1000, 1) : 0;
     lastTime = time;
     clock.advance(dt, options.playing, options.reducedMotion);
     if (options.playing) {

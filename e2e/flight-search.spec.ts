@@ -40,6 +40,7 @@ test("cloud results arrive before browser completion and login retry only search
   await expect.poll(() => cloudCalls).toBe(1);
   await expect(page.getByRole("article").first()).toBeVisible();
   await expect(page.locator("#results").getByRole("status")).toContainText("结果陆续返回");
+  await expect(page.getByRole("dialog", { name: "规划行程" })).toHaveCount(0);
   await page.getByRole("article").first().getByRole("button", { name: "查看报价详情" }).click();
   await expect(page.getByRole("region", { name: pvgNrtRouteName, includeHidden: true })).toBeVisible();
   await expect.poll(() => page.evaluate(() => typeof (window as typeof window & { finishCompanion?: () => void }).finishCompanion)).toBe("function");
@@ -192,7 +193,9 @@ test("a lower list fare never inherits a verified-price badge from the same flig
   await page.getByRole("button", { name: "开始探索", exact: true }).click();
   await page.getByRole("radio", { name: "精确筛选" }).click();
   await page.getByRole("button", { name: "开始检索" }).click();
+  await expect(page.getByRole("dialog", { name: "规划行程" })).toHaveCount(0);
   const card = page.getByRole("article").filter({ hasText: "列表价供应商" });
+  await expect(page.getByRole("article").first()).toBeVisible();
   await page.getByRole("button", { name: "价格排序" }).click();
   await page.getByRole("menuitemradio", { name: "低到高" }).click();
   await expect(card.locator(".price")).toContainText("¥1,900");
